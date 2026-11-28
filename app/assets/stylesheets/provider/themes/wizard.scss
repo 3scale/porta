@@ -229,7 +229,7 @@ input {
 }
 
 input[type="text"] {
-  ::placeholder {
+  &::placeholder {
     color: $color-text-tertiary;
     font-style: italic;
     height: 1.5rem;
