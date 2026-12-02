@@ -80,16 +80,17 @@ module PatternflyComponentsHelper # rubocop:disable Metrics/ModuleLength
     end
   end
 
-  def pf_delete_table_action(url, button_options = {})
-    confirm = button_options.delete(:confirm) || I18n.t('shared.delete_button_confirm')
-    title = button_options.delete(:title) || I18n.t('shared.delete_button_title')
-
+  # :reek:TooManyStatements
+  def pf_delete_table_action(url, **options)
+    confirm = options.delete(:confirm) { I18n.t('shared.delete_button_confirm') }
+    remote = options.delete(:remote)
     button_attributes = { type: :submit,
                           class: 'pf-c-button pf-m-link pf-m-danger',
-                          title:,
-                          'data-confirm': confirm }.merge(button_options)
+                          title: I18n.t('shared.delete_button_title'),
+                          'data-confirm': confirm,
+                          **options }
 
-    form_tag(url, method: :delete) do
+    form_tag(url, method: :delete, remote:) do
       tag.button(**button_attributes) do
         tag.span class: 'pf-c-button__icon pf-m-start' do
           tag.i class: 'fas fa-trash', 'aria-hidden': 'true'
