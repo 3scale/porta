@@ -72,15 +72,20 @@ class ThreeScale::Api::ResponderTest < ActiveSupport::TestCase
   end
 
   test 'partial and empty first pages infer totals without counting' do
-    countries = FactoryBot.create_list(:country, 3)
-    scope = Country.where(id: countries.map(&:id)).reorder(:id)
-    [scope.paginate(page: 1, per_page: 4),
-     scope.paginate(page: 2, per_page: 2),
-     scope.none.paginate(page: 1, per_page: 2)].each do |relation|
+    country_ids = FactoryBot.create_list(:country, 3).map(&:id)
+    scope = Country.where(id: country_ids).reorder(:id)
+    pages = [
+      [scope.paginate(page: 1, per_page: 4), country_ids, 3],
+      [scope.paginate(page: 2, per_page: 2), country_ids.last(1), 3],
+      [scope.where.not(id: country_ids).paginate(page: 1, per_page: 2), [], 0]
+    ]
+
+    pages.each do |relation, expected_ids, expected_total|
       responder = ThreeScale::Api::Responder.new(@controller, [relation])
       queries = capture_sql_queries do
-        records = responder.send(:primary_records)
-        assert_equal relation.offset_value + records.size, responder.send(:serializable).total_entries
+        collection = responder.send(:serializable)
+        assert_equal expected_ids, collection.map(&:id)
+        assert_equal expected_total, collection.total_entries
       end
       assert_empty queries.grep(/\bCOUNT\s*\(/i)
     end
