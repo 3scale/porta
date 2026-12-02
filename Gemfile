@@ -240,6 +240,7 @@ group :development, :test do
   gem 'bootsnap', '~> 1.16'
   gem 'bullet', '~> 7.0.7'
   gem 'colorize'
+  gem 'drb'
   gem 'factory_bot_rails', '~> 6.2'
 
   gem 'pry-byebug', '>= 3.11.0'
@@ -269,3 +270,6 @@ end
 gem 'kubeclient'
 gem 'nkf'
 gem 'pg', '~> 1.3.5'
+gem 'mutex_m'
+gem 'observer'
+gem 'csv'
