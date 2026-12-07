@@ -24,6 +24,15 @@ class Sites::UsageRulesControllerTest < ActionController::TestCase
     assert_select '.pf-c-check__description', 'Approval is required by you before developer accounts are activated.'
   end
 
+  test 'hide checkbox without stock account plans' do
+    @provider.account_plans.destroy_all
+    assert_empty @provider.account_plans.reload
+
+    get :edit
+    assert_response :success
+    assert_select 'input#settings_account_approval_required', false, 'No checkbox without stock account plans'
+  end
+
   test 'hide checkbox for multiple account plans with ui hidden' do
     FactoryBot.create(:account_plan, issuer: @provider)
     @settings.account_plans_ui_visible = false
