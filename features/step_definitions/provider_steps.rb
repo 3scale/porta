@@ -215,7 +215,7 @@ Given('Provider has setup RH SSO') do
   @provider.update_attribute(:default_account_plan, @provider.account_plans.first)
 
   plans = service.service_plans
-  plans.default!(plans.default_or_first || plans.first)
+  plans.default!(plans.default || plans.published.first || plans.first)
 
   FactoryBot.create(:application_plan, name: 'Base',
                                        issuer: @provider.first_service!,
@@ -309,7 +309,7 @@ Given(/^the provider account allows signups$/) do
   @provider.update_attribute(:default_account_plan, @provider.account_plans.first)
 
   plans = service.service_plans
-  plans.default!(plans.default_or_first || plans.first)
+  plans.default!(plans.default || plans.published.first || plans.first)
   FactoryBot.create(:application_plan, name: 'Base', issuer: service, default: true)
 end
 
