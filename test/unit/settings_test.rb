@@ -330,6 +330,21 @@ class SettingsTest < ActiveSupport::TestCase
     assert_nil @provider.account_settings.find_by(type: AccountSetting::TrackerCode.sti_name)
   end
 
+  test "update_attribute with nil on an unknown setting name raises NoMethodError" do
+    assert_raises(NoMethodError) { settings.update_attribute(:unknown_setting, nil) }
+  end
+
+  test "update_attribute with nil on a switch name raises NoMethodError and leaves the switch untouched" do
+    settings.allow_finance!
+    record = @provider.account_settings.find_by!(type: AccountSetting::FinanceSwitch.sti_name)
+    assert_equal 'hidden', record.value
+
+    assert_raises(NoMethodError) { settings.update_attribute(:finance_switch, nil) }
+
+    assert_equal 'hidden', record.reload.value
+    assert settings.reload.finance.allowed?
+  end
+
   test "destroying an AccountSetting directly updates facade to default, and reassigning works cleanly" do
     settings.update_attribute(:tracker_code, 'UA-123456')
     assert_equal 'UA-123456', settings.tracker_code

@@ -121,11 +121,15 @@ class Settings
   end
 
   def update_attribute(name, value)
+    writer = :"#{name}="
+    # Without this guard, nil on an unknown or switch name would silently no-op or destroy the switch record.
+    raise NoMethodError.new("undefined method `#{writer}' for an instance of #{self.class}", writer, receiver: self) unless respond_to?(writer)
+
     if value.nil?
       clear_setting(name, destroy: true)
       true
     else
-      send("#{name}=", value)
+      public_send(writer, value)
       setting_record_for(name)&.save(validate: false)
     end
   end
