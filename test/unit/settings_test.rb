@@ -266,6 +266,8 @@ class SettingsTest < ActiveSupport::TestCase
     assert_equal 'UA-222222', settings.tracker_code
 
     settings.save!
+    assert_equal(1, @provider.account_settings.target.count { _1.is_a?(AccountSetting::TrackerCode) })
+    assert_not @provider.account_settings.target.any?(&:new_record?)
     assert_equal 'UA-222222', settings.reload.tracker_code
     assert_equal 'UA-222222', @provider.account_settings.find_by(type: AccountSetting::TrackerCode.sti_name).value
     assert_equal 1, @provider.account_settings.select { |r| r.type == AccountSetting::TrackerCode.sti_name }.size
@@ -289,6 +291,56 @@ class SettingsTest < ActiveSupport::TestCase
     assert_equal 'UA-333333', @provider.account_settings.find_by(type: AccountSetting::TrackerCode.sti_name).value
     assert_equal 1, @provider.account_settings.select { |r| r.type == AccountSetting::TrackerCode.sti_name }.size,
       "should have exactly one record, not a duplicate"
+  end
+
+  test "assign value, nil, then value again without saving keeps the persisted record for account autosave" do
+    settings.update!(public_search: true, tracker_code: 'UA-111111')
+    assert_equal 1, setting_rows(AccountSetting::PublicSearch)
+    assert_equal 1, setting_rows(AccountSetting::TrackerCode)
+
+    settings.public_search = nil
+    settings.public_search = true
+    settings.tracker_code = nil
+    settings.tracker_code = 'UA-222222'
+
+    assert_empty stale_setting_records, "no record should be destroyed or still marked for destruction"
+    assert_equal true, settings.public_search
+    assert_equal 'UA-222222', settings.tracker_code
+
+    # Autosave destroys records marked for destruction, so a stale mark would delete the rows here
+    @provider.save!
+    assert_equal true, @provider.account_settings.find_by!(type: AccountSetting::PublicSearch.sti_name).value
+    assert_equal 'UA-222222', @provider.account_settings.find_by!(type: AccountSetting::TrackerCode.sti_name).value
+  end
+
+  test "assign value, nil, then value again with a save after each step leaves no stale records" do
+    settings.public_search = true
+    settings.save!
+    assert_public_search_state(rows: 1, value: true)
+
+    settings.public_search = nil
+    settings.save!
+    assert_public_search_state(rows: 0, value: false)
+
+    settings.public_search = true
+    settings.save!
+    assert_public_search_state(rows: 1, value: true)
+
+    @provider.save!
+    assert_public_search_state(rows: 1, value: true)
+  end
+
+  test "clearing a persisted setting then saving the account deletes the row, and assigning again recreates it" do
+    settings.update!(public_search: true)
+    assert_equal 1, setting_rows(AccountSetting::PublicSearch)
+
+    settings.public_search = nil
+    @provider.save!
+    assert_public_search_state(rows: 0, value: false)
+
+    settings.public_search = true
+    @provider.save!
+    assert_public_search_state(rows: 1, value: true)
   end
 
   test "resurrecting a marked-for-destruction record resets value to default" do
@@ -489,6 +541,23 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_equal %w[new_key], sso_keys.pluck(:value)
     end
+  end
+
+  private
+
+  def setting_rows(klass)
+    @provider.account_settings.where(type: klass.sti_name).count
+  end
+
+  def stale_setting_records
+    @provider.account_settings.target.select { _1.destroyed? || _1.marked_for_destruction? }
+  end
+
+  def assert_public_search_state(rows:, value:)
+    assert_equal rows, setting_rows(AccountSetting::PublicSearch)
+    assert_empty stale_setting_records, "no record should be destroyed or still marked for destruction"
+    assert_equal value, settings.public_search
+    assert_equal rows == 1, settings.value_set?(:public_search)
   end
 
 end
