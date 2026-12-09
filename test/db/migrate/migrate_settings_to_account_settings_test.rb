@@ -230,7 +230,8 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
       monthly_billing_enabled: true,
       monthly_charging_enabled: nil,
       signups_enabled: false,
-      tracker_code: 'UA-buyer'
+      tracker_code: 'UA-buyer',
+      refund_policy: 'Buyer refund policy'
     )
 
     @migration.up
