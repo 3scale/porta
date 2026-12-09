@@ -1,4 +1,7 @@
-class Cinstance < Contract
+# frozen_string_literal: true
+
+# :reek:InstanceVariableAssumption, :reek:InstanceVariableAssumption, :reek:TooManyMethods, :reek:TooManyInstanceVariables
+class Cinstance < Contract # rubocop:disable Metrics/ClassLength
   include SaveDestroyForServiceAssociation
   # Maximum number of cinstances permitted between provider and buyer
   MAX = 10
@@ -126,6 +129,9 @@ class Cinstance < Contract
   validates :application_id, format: { with: /\A[\x21-\x7E]+\Z/ }, length: { in: 4..255 }
 
   validates :user_key, format: { with: /\A#{USER_KEY_FORMAT}\Z/ }, length: { maximum: 256 }
+
+  # redirect_uri must be an absolute URI and must not include a fragment (RFC 6749 §3.1.2)
+  validates :redirect_url, uri: { path: true, query: true, fragment: false }, allow_blank: true
 
   scope :order_for_dev_portal, -> { order(service_id: :desc, created_at: :desc) }
 

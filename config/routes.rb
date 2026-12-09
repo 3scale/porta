@@ -184,9 +184,7 @@ without fake Core server your after commit callbacks will crash and you might ge
           delete :reject
           post :suspend
           post :resume
-          put :change_user_key
           put :change_plan
-          get :edit_redirect_url
         end
       end
       resources :backend_apis do
@@ -283,6 +281,10 @@ without fake Core server your after commit callbacks will crash and you might ge
           end
         end
         resources :referrer_filters, :only => [:create, :destroy]
+
+        get 'redirect_url/edit', to: 'keys#edit_redirect_url', as: :edit_redirect_url
+        patch 'redirect_url', to: 'keys#update_redirect_url', as: :update_redirect_url
+        put 'user_key', to: 'keys#change_user_key', as: :change_user_key
       end
 
       namespace :cms do

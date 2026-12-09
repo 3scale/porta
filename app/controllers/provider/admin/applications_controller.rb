@@ -82,13 +82,6 @@ class Provider::Admin::ApplicationsController < FrontendController
     redirect_to provider_admin_application_url(@cinstance), success: t('.success', name: new_plan.name)
   end
 
-  def change_user_key
-    with_password_confirmation! do
-      @cinstance.change_user_key!
-      redirect_to provider_admin_application_url(@cinstance), success: t('.success')
-    end
-  end
-
   def destroy
     if @cinstance.destroy
       redirect_to provider_admin_applications_path, success: t('.success')
