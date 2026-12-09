@@ -349,6 +349,39 @@ class CinstanceTest < ActiveSupport::TestCase
     assert cinstance_two.valid?
   end
 
+  test 'redirect_url may be blank' do
+    cinstance = FactoryBot.build(:cinstance, redirect_url: nil)
+
+    assert cinstance.valid?
+  end
+
+  test 'redirect_url accepts an absolute http(s) URI with path and query' do
+    cinstance = FactoryBot.build(:cinstance, redirect_url: 'https://example.org/callback?foo=bar')
+
+    assert cinstance.valid?
+  end
+
+  test 'redirect_url rejects a relative URI' do
+    cinstance = FactoryBot.build(:cinstance, redirect_url: '/callback')
+
+    assert cinstance.invalid?
+    assert_includes cinstance.errors[:redirect_url], 'Invalid URL format'
+  end
+
+  test 'redirect_url rejects a URI with a fragment' do
+    cinstance = FactoryBot.build(:cinstance, redirect_url: 'https://example.org/callback#token')
+
+    assert cinstance.invalid?
+    assert_includes cinstance.errors[:redirect_url], 'Invalid URL format'
+  end
+
+  test 'redirect_url rejects a non-http(s) scheme' do
+    cinstance = FactoryBot.build(:cinstance, redirect_url: 'ftp://example.org/callback')
+
+    assert cinstance.invalid?
+    assert_includes cinstance.errors[:redirect_url], 'Invalid URL format'
+  end
+
   test '#display_name returns #name if present' do
     cinstance = Cinstance.new(name: 'Cool stuff')
 

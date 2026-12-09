@@ -76,7 +76,10 @@ module HtmlSelectorsHelper
     # Application
     #
     when /^application key "(.*)"$/
-      find %(#application_keys .key[data-key="#{$1}"])
+      find %(#application_keys_widget tr[data-key="#{$1}"])
+
+    when /^the key "(.*)"$/
+      %(.pf-c-clipboard-copy input[value="#{$1}"])
 
     when /the application widget/
       '#applications_widget'

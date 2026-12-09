@@ -48,10 +48,7 @@ class Provider::Admin::KeysController < Provider::Admin::BaseController
   end
 
   def destroy
-    keys = @cinstance.application_keys
-
-    if keys.size > 1
-      keys.remove(params[:id])
+    if @cinstance.application_keys.remove(params[:id])
       respond_to(:js)
     else
       flash.now[:danger] = t('.limit_error')

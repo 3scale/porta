@@ -57,6 +57,10 @@ Given "the application will return an error when changing its plan" do
   Cinstance.any_instance.stubs(:change_plan).returns(false).once
 end
 
+Given "the application will return an error when changing its user key" do
+  Cinstance.any_instance.stubs(:change_user_key!).returns(false).once
+end
+
 Given "{application} is suspended" do |application|
   application.suspend! unless application.suspended?
 end
@@ -86,13 +90,9 @@ Given "the backend will create key {string} for {application}" do |key, applicat
 end
 
 Then "there are/is {int} key(s)" do |keys|
-  assert_equal keys, find_all('tr.key').size
+  assert_selector 'tr[data-key]', count: keys
 end
 
 Then "new applications with {plan} will be pending for approval" do |plan|
   assert Cinstance.create(user_account: current_account, plan: plan).pending?
-end
-
-And "{application} user key should( still) be {string}" do |application, key|
-  assert_equal key, application.reload.user_key
 end
