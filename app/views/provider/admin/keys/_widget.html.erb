@@ -1,113 +1,197 @@
-<% if cinstance.backend_version.v2? %>
+<% backend_version = cinstance.backend_version %>
+<% application_keys = cinstance.application_keys %>
+
+<div class="pf-c-card__title"><%= t('.title') %></div>
+
+<% if backend_version.v2? %>
   <div class="pf-c-card__body">
-    <table id="keys" class="pf-c-table pf-m-no-border-rows">
-      <tr>
-        <th>Application ID</th>
-        <td><%= cinstance.application_id %></td>
-        <td></td>
-      </tr>
-      <% cinstance.application_keys.each do |key| %>
-        <tr id="<%= dom_id(key) %>" class="key" data-key="<%= key.to_param %>">
-          <td>Application key</td>
-          <td class="key"><%= key %></td>
-          <td>
-            <span class="delete_key operations" style="<%= 'display:none;' unless cinstance.can_delete_key? %>">
-              <%= delete_link_for provider_admin_application_key_path(cinstance, key), remote: true %>
+    <dl class="pf-c-description-list">
+      <div class="pf-c-description-list__group">
+        <dt class="pf-c-description-list__term">
+          <span class="pf-c-description-list__text"><%= t('.application_id') %></span>
+        </dt>
+        <dd class="pf-c-description-list__description">
+          <div class="pf-c-description-list__text"><%= pf_clipboard_copy(cinstance.application_id) %></div>
+        </dd>
+      </div>
+
+      <div class="pf-c-description-list__group">
+        <dt class="pf-c-description-list__term">
+          <span class="pf-c-description-list__text">
+            <%= t('.application_keys') %>
+            <div class="pf-c-badge pf-m-read">
+              <%= t('.counter', count: application_keys.size, limit: cinstance.keys_limit) %>
+            </div>
+          </span>
+        </dt>
+        <dd class="pf-c-description-list__description">
+          <div class="pf-c-description-list__text">
+            <table class="pf-c-table pf-m-compact pf-m-no-border-rows" role="grid">
+              <tbody role="rowgroup">
+                <% can_delete_key = cinstance.can_delete_key? %>
+                <% application_keys.order(:created_at, :id).each do |key| %>
+                  <tr role="row" data-key="<%= key.to_param %>">
+                    <td role="cell" class="pf-m-truncate pf-m-width-max pf-u-pl-0 <%= 'pf-u-pr-0' unless can_delete_key %>">
+                      <%= pf_clipboard_copy key %>
+                    </td>
+                    <% if can_delete_key %>
+                      <td role="cell" class="pf-c-table__action pf-u-pr-0">
+                        <%= pf_delete_table_action provider_admin_application_key_path(cinstance, key),
+                                                   remote: true,
+                                                   data: { disable: true } %>
+                      </td>
+                    <% end %>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </dd>
+      </div>
+    </dl>
+  </div>
+
+  <% if application_keys.can_add? %>
+    <div class="pf-c-card__footer">
+      <div class="pf-l-flex">
+        <% if cinstance.custom_keys_enabled? %>
+          <%= link_to new_provider_admin_application_key_path(cinstance),
+                      class: 'colorbox pf-c-button pf-m-link pf-m-inline',
+                      title: t('.add_custom_key') do %>
+            <span class="pf-c-button__icon pf-m-start">
+              <i class="fas fa-plus-circle" aria-hidden="true"></i>
             </span>
-          </td>
-        </tr>
-      <% end %>
-    </table>
-  </div>
-
-  <%- can_add_keys = cinstance.application_keys.can_add? %>
-  <div class="pf-c-card__body">
-    <div id="app-keys-operations" style="<%= 'display:none' unless can_add_keys %>">
-      <% if cinstance.custom_keys_enabled? %>
-        <%= link_to 'Add Custom key', new_provider_admin_application_key_path(cinstance),
-                    class: 'fancybox action add',
-                    'data-autodimensions' => 'true',
-                    title: 'Add Custom key' %>
-      <% end %>
-      <%= link_to 'Add Random key', provider_admin_application_keys_path(cinstance),
-                  method: :post,
-                  remote: true,
-                  class: 'create_key add action pull-right' %>
-    </div>
-
-    <div id="app-keys-limit-warning" style="<%= 'display:none' if can_add_keys %>">
-      Keys limit reached.
-    </div>
-  </div>
-
-<% elsif cinstance.backend_version.oauth? %>
-  <%- keys = cinstance.keys %>
-  <div class="pf-c-card__body">
-    <table id="keys" class="pf-c-table pf-m-no-border-rows">
-      <tr>
-        <th>Client ID</th>
-        <td><%= cinstance.application_id %></td>
-        <td></td>
-      </tr>
-
-      <tr>
-        <th>Client Secret</th>
-        <td>
-          <span class="key" id="oauth_secret"><%= keys.first %></span>
-        </td>
-        <td>
-          <% if keys.empty? %>
-            <%= fancy_link_to 'Add Random key', provider_admin_application_keys_path(cinstance),
-                                                method: :post,
-                                                remote: true,
-                                                class: 'create_key',
-                                                id: 'regenerate-oauth-key' %>
-          <% else %>
-            <%= fancy_link_to 'Regenerate', regenerate_provider_admin_application_key_path(application_id: cinstance.id, id: keys.first),
-                                            method: :put,
-                                            class: 'delete refresh',
-                                            remote: true,
-                                            id: 'regenerate-oauth-key' %>
+            <%= t('.add_custom_key') %>
           <% end %>
-        </td>
-      </tr>
+        <% end %>
 
-      <tr>
-        <th>Redirect URL</th>
-        <td>
-          <span class="key"><%= cinstance.redirect_url %></span>
-        </td>
-        <td>
-          <%= link_to 'Edit', edit_redirect_url_provider_admin_application_path(cinstance),
-                              class: 'fancybox action edit',
-                              'data-autodimensions': 'true' %>
-        </td>
-      </tr>
-    </table>
+        <%= pf_button_to provider_admin_application_keys_path(cinstance),
+                         method: :post,
+                         remote: true,
+                         class: 'pf-m-link pf-m-inline',
+                         data: { 'disable-with': t('.add_random_key_disable') } do %>
+          <span class="pf-c-button__icon pf-m-start">
+            <i class="fas fa-plus-circle" aria-hidden="true"></i>
+          </span>
+          <%= t('.add_random_key') %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+
+<% elsif backend_version.oauth? %>
+  <div class="pf-c-card__body">
+    <dl class="pf-c-description-list pf-m-horizontal">
+      <div class="pf-c-description-list__group">
+        <dt class="pf-c-description-list__term">
+          <span class="pf-c-description-list__text"><%= t('.client_id') %></span>
+        </dt>
+        <dd class="pf-c-description-list__description">
+          <div class="pf-c-description-list__text"><%= pf_clipboard_copy(cinstance.application_id) %></div>
+        </dd>
+      </div>
+
+      <div class="pf-c-description-list__group">
+        <dt class="pf-c-description-list__term">
+          <span class="pf-c-description-list__text"><%= t('.client_secret') %></span>
+        </dt>
+        <dd class="pf-c-description-list__description">
+          <div class="pf-c-description-list__text pf-u-display-flex">
+            <% if (client_secret = cinstance.keys.first) %>
+              <%= pf_clipboard_copy(client_secret, style: 'flex: 1;') %>
+              <%= pf_button_to regenerate_provider_admin_application_key_path(cinstance, client_secret),
+                               method: :put,
+                               remote: true,
+                               title: t('.regenerate_client_secret_title'),
+                               data: {
+                                 confirm: t('.regenerate_client_secret_confirm'),
+                                 'disable-with': t('.regenerate_client_secret_disable')
+                               },
+                               class: 'pf-m-link' do %>
+                <span class="pf-c-button__icon pf-m-start">
+                  <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                </span>
+                <span class="pf-u-display-none pf-u-display-inline-on-2xl">
+                  <%= t('.regenerate') %>
+                </span>
+              <% end %>
+            <% else %>
+              <%= pf_button_to provider_admin_application_keys_path(cinstance),
+                               method: :post,
+                               remote: true,
+                               class: 'pf-m-inline pf-m-link',
+                               data: { 'disable-with': t('.generate_client_secret_disable') } do %>
+                <span class="pf-c-button__icon pf-m-start">
+                  <i class="fas fa-plus-circle" aria-hidden="true"></i>
+                </span>
+                <%= t('.generate_client_secret') %>
+              <% end %>
+            <% end %>
+          </div>
+        </dd>
+      </div>
+
+      <div class="pf-c-description-list__group">
+        <dt class="pf-c-description-list__term">
+          <span class="pf-c-description-list__text"><%= t('.redirect_url') %></span>
+        </dt>
+        <dd class="pf-c-description-list__description">
+          <div class="pf-c-description-list__text pf-u-display-flex">
+            <% if (redirect_url = cinstance.redirect_url.presence) %>
+              <span class="pf-u-pr-md pf-u-text-truncate" title="<%= redirect_url %>">
+                <%= redirect_url %>
+              </span>
+            <% end %>
+            <%= link_to provider_admin_application_edit_redirect_url_path(cinstance),
+                        class: 'colorbox pf-c-button pf-m-inline pf-m-link',
+                        title: t('.edit_redirect_url') do %>
+              <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+            <% end %>
+          </div>
+        </dd>
+      </div>
+    </dl>
   </div>
 
 <% else %>
-  <% user_key = cinstance.user_key %>
-  <table id="keys" class="pf-c-table pf-m-no-border-rows">
-    <tr>
-      <td class="pf-m-fit-content">
-        <%= user_key_label(cinstance) %>
-      </td>
-      <td class="pf-m-truncate pf-m-width-max">
-        <span id="cinstance-user-key" title="<%= user_key %>"><%= user_key %></span>
-      </td>
-      <td class="pf-m-fit-content">
-        <% if cinstance.custom_keys_enabled? %>
-          <%= link_to '', edit_provider_admin_application_key_path(cinstance, user_key),
-                          class: 'fancybox action edit',
-                          'data-autodimensions' => 'true',
-                          title: "Set a custom User Key" %>
-        <% end %>
-        <%= link_to 'Regenerate', change_user_key_provider_admin_application_path(cinstance),
-                                  method: :put,
-                                  data: { confirm: "Are you sure?" },
-                                  class: 'action refresh' %>
-      </td>
-    </tr>
-  </table>
+  <div class="pf-c-card__body">
+    <% user_key = cinstance.user_key %>
+
+    <dl class="pf-c-description-list">
+      <div class="pf-c-description-list__group">
+        <dt class="pf-c-description-list__term">
+          <span class="pf-c-description-list__text">
+            <%= t(".user_key_label.#{cinstance.user_account.provider? ? 'provider' : 'user'}") %>
+          </span>
+        </dt>
+        <dd class="pf-c-description-list__description">
+          <div class="pf-c-description-list__text pf-u-display-flex">
+            <%= pf_clipboard_copy(user_key, style: 'flex: 1;') %>
+            <% if cinstance.custom_keys_enabled? %>
+              <%= link_to edit_provider_admin_application_key_path(cinstance, user_key),
+                          class: 'colorbox pf-c-button pf-m-link',
+                          title: t('.set_custom_user_key') do %>
+                <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+              <% end %>
+            <% end %>
+          </div>
+        </dd>
+      </div>
+    </dl>
+  </div>
+  <div class="pf-c-card__footer">
+    <%= pf_button_to provider_admin_application_change_user_key_path(cinstance),
+                     method: :put,
+                     remote: true,
+                     class: 'pf-m-link pf-m-inline',
+                     data: {
+                       confirm: t('.regenerate_user_key_confirm'),
+                       'disable-with': t('.regenerate_user_key_disable'),
+                     } do %>
+      <span class="pf-c-button__icon pf-m-start">
+        <i class="fas fa-sync-alt" aria-hidden="true"></i>
+      </span>
+      <%= t('.regenerate_key') %>
+    <% end %>
+  </div>
 <% end %>

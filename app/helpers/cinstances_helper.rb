@@ -1,13 +1,4 @@
 module CinstancesHelper
-  # Probably a horrible hack...
-  def user_key_label(cinstance)
-    if cinstance.user_account.provider?
-      'Provider Key'
-    else
-      'User Key'
-    end
-  end
-
   def application_friendly_name(cinstance)
     cinstance.name =~ /(application)/i ? cinstance.name : "#{cinstance.name} application"
   end

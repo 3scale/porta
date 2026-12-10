@@ -638,8 +638,6 @@ en:
           success: The application has been accepted
         change_plan:
           success: Plan changed to '%{name}'
-        change_user_key:
-          success: The key was successfully changed
         create:
           success: Application was successfully created
         destroy:
@@ -707,13 +705,40 @@ en:
           success: Security settings updated
 
       keys:
-        create:
-          success: A new key has been added
+        change_user_key:
+          error: User key could not be updated
         destroy:
-          error: At least one application key is required
-          success: The key has been removed
-        update:
-          success: User key has been updated
+          limit_error: Application key could not be delete, at least one required.
+        edit_redirect_url:
+          redirect_url: Redirect URL
+          submit: Save
+        regenerate:
+          error: The secret could not be regerated
+        widget:
+          add_custom_key: Add custom key
+          add_random_key: Add random key
+          add_random_key_disable: Generating random key...
+          application_id: Application ID
+          application_keys: Application keys
+          client_id: Client ID
+          client_secret: Client secret
+          counter: '%{count} of %{limit}'
+          edit_redirect_url: Edit redirect URL
+          generate_client_secret: Generate
+          generate_client_secret_disable: Generating...
+          redirect_url: Redirect URL
+          regenerate: Regenerate
+          regenerate_key: Generate a random user key
+          regenerate_client_secret_confirm: The current client secret will stop working. Are you sure?
+          regenerate_client_secret_disable: Regenerating...
+          regenerate_client_secret_title: Regenerate client secret
+          regenerate_user_key_confirm: The current key will stop working. Are you sure?
+          regenerate_user_key_disable: Generating random key...
+          set_custom_user_key: Set a custom user key
+          title: API Credentials
+          user_key_label:
+            provider: Provider key
+            user: User key
 
       authentication_providers:
         create:
@@ -2407,6 +2432,7 @@ en:
 
       cinstance:
         intentions: "Please describe briefly your intentions of use of this service"
+        redirect_url: Enter the redirect URL. Users will be forwarded here after a successful authentication.
         user_key: "Allowed characters: A-Z a-z 0-9 - _ . or Base64 format without forward slash (/), no spaces and up to 256 characters."
         key: "Allowed characters: A-Z a-z 0-9 ! \" # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~ , no spaces and between 5 and 255 characters."
 
@@ -2551,6 +2577,10 @@ en:
         application_key_created_on: Application Key created
         application_key_deleted_on: Application Key deleted
         application_key_updated_on: Application Key updated
+
+    placeholders:
+      cinstance:
+        redirect_url: e.g. https://example.com
 
   action_controller:
     errors:

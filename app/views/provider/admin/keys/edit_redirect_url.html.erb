@@ -1,0 +1,24 @@
+<div class="pf-c-card__title">
+  &nbsp;
+</div>
+
+<div class="pf-c-card__body">
+  <% form_url = provider_admin_application_update_redirect_url_path(@cinstance) %>
+  <%= semantic_form_for @cinstance, url: form_url,
+                                    method: :patch,
+                                    remote: true,
+                                    html: { class: 'pf-c-form pf-m-limit-width' } do |form| %>
+    <%= form.input :redirect_url, as: :patternfly_input,
+                                  label: t('.redirect_url'),
+                                  input_html: { type: :url, autocomplete: 'off' } %>
+
+    <%= form.actions do %>
+      <button class="pf-c-button pf-m-primary" type="submit" data-disable-with="Saving...">
+        <%= t('.submit') %>
+      </button>
+      <button class="pf-c-button pf-m-link fancybox-close" type="button">
+        <%= t('shared.cancel_button') %>
+      </button>
+    <% end %>
+  <% end %>
+</div>

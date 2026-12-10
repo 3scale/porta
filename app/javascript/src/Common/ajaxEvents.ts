@@ -23,8 +23,9 @@ $(document)
     window.ThreeScale.showSpinner()
   })
   .on('ajax:error', (event) => {
-    const [response, status] = (event.originalEvent as AJAXErrorEvent<unknown>).detail
-    console.error('ajax:error', response, status)
+    const [, status] = (event.originalEvent as AJAXErrorEvent<unknown>).detail
+    console.error('ajax:error', status)
+    window.ThreeScale.toast('An unexpected error happened', 'danger')
   })
   .on('ajax:complete', () => {
     window.ThreeScale.hideSpinner()

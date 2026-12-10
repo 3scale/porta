@@ -84,13 +84,14 @@ class FrontendController < ApplicationController
   end
 
   def sudo
-    return_path = request.xhr? ? request.fullpath : request.headers.fetch('Referer') { request.fullpath }
+    return_path = request.get? ? request.fullpath : request.headers.fetch('Referer') { request.fullpath }
     Sudo.new(return_path: return_path, user_session: user_session, xhr: request.xhr?)
   end
 
   def ask_for_secure_session!
     respond_to do |format|
       format.html { render 'provider/admin/sudo/show' }
+      format.js { render 'provider/admin/sudo/ask' }
     end
   end
 

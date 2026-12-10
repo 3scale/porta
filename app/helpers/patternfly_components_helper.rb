@@ -80,34 +80,41 @@ module PatternflyComponentsHelper # rubocop:disable Metrics/ModuleLength
     end
   end
 
-  # :reek:TooManyStatements
+  # :reek:FeatureEnvy
+  def pf_button_to(url, **options, &)
+    form_options = options.extract!(:method, :remote)
+    options[:class] = "pf-c-button #{options[:class]}".strip
+
+    form_tag(url, method: :post, **form_options) do
+      tag.button(type: :submit, **options, &)
+    end
+  end
+
   def pf_delete_table_action(url, **options)
     confirm = options.delete(:confirm) { I18n.t('shared.delete_button_confirm') }
-    remote = options.delete(:remote)
-    button_attributes = { type: :submit,
-                          class: 'pf-c-button pf-m-link pf-m-danger',
-                          title: I18n.t('shared.delete_button_title'),
-                          'data-confirm': confirm,
-                          **options }
 
-    form_tag(url, method: :delete, remote:) do
-      tag.button(**button_attributes) do
-        tag.span class: 'pf-c-button__icon pf-m-start' do
-          tag.i class: 'fas fa-trash', 'aria-hidden': 'true'
-        end
+    pf_button_to(url, method: :delete,
+                      class: 'pf-m-link pf-m-danger',
+                      title: I18n.t('shared.delete_button_title'),
+                      'data-confirm': confirm,
+                      **options) do
+      tag.span class: 'pf-c-button__icon pf-m-start' do
+        tag.i class: 'fas fa-trash', 'aria-hidden': 'true'
       end
     end
   end
 
-  def pf_clipboard_copy(value)
+  # :reek:TooManyStatements
+  def pf_clipboard_copy(value, **html_options)
     content_for :javascripts, javascript_packs_with_chunks_tag('clipboard_copy')
+    content_for :javascripts, stylesheet_packs_chunks_tag('pf_clipboard_copy')
 
-    input = tag.input(class: 'pf-c-form-control', value:, readonly: true, type: :text)
+    input = tag.input(class: 'pf-c-form-control', value:, readonly: true, type: :text, title: value)
     button = tag.button(class: 'pf-c-button pf-m-control', type: :button, aria: { label: 'Copy to clipboard' }) do
       tag.i class: 'fas fa-copy', aria: { hidden: "true" }
     end
 
-    tag.div class: 'pf-c-clipboard-copy' do
+    tag.div(class: 'pf-c-clipboard-copy', **html_options) do
       tag.div class: 'pf-c-clipboard-copy__group' do
         input + button
       end
