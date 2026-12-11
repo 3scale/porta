@@ -75,6 +75,16 @@ module Apicast
         assert_match(/a\?b=c&/, command.to_s)
       end
 
+      test 'deleting older configs does not change the command' do
+        create_proxy_config(proxy: { proxy_rules: [{ pattern: '/old' }] })
+        create_proxy_config(proxy: { proxy_rules: [{ pattern: '/new' }] })
+        assert_match %r{/new\?}, CurlCommandBuilder.new(proxy).to_s
+
+        proxy.proxy_configs.where(version: 1).delete_all
+
+        assert_match %r{/new\?}, CurlCommandBuilder.new(proxy).to_s
+      end
+
       test 'blank endpoint' do
         create_proxy_config(proxy: { endpoint: '', sandbox_endpoint: '' })
         refute command.command
