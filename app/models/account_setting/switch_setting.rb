@@ -14,6 +14,15 @@ class AccountSetting::SwitchSetting < AccountSetting
     self.value = new_state
   end
 
+  # A switch getter builds a record even for a plain read. A new record still at the default means the same as a
+  # missing row, so don't insert it. As a side effect, changes reverted in memory before saving (allow then deny)
+  # are not persisted either; nothing depends on that.
+  def changed_for_autosave?
+    return false if new_record? && value == default_value
+
+    super
+  end
+
   # Switches State Machine
   #
   #

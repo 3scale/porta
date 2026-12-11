@@ -96,7 +96,7 @@ class Settings
     AccountSetting.transaction do
       to_destroy, to_persist = account.account_settings.partition(&:marked_for_destruction?)
       # Records were validated by valid? above, as ActiveRecord autosave does
-      to_persist.select(&:changed?).each { _1.save!(validate: false) }
+      to_persist.select(&:changed_for_autosave?).each { _1.save!(validate: false) }
 
       # destroy! is used internally by CollectionProxy#destroy, so failures raise
       # instead of returning false. Acceptable: a destroy failure here means
@@ -217,7 +217,7 @@ class Settings
 
   def setting_records_valid
     account.account_settings.each do |record|
-      next if record.marked_for_destruction? || !record.changed? || record.valid?
+      next if record.marked_for_destruction? || !record.changed_for_autosave? || record.valid?
 
       record.errors.each { errors.import(_1, attribute: record.class.setting_name.to_sym) }
     end
