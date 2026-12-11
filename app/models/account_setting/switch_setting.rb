@@ -14,6 +14,14 @@ class AccountSetting::SwitchSetting < AccountSetting
     self.value = new_state
   end
 
+  # A switch getter builds a record even for a plain read. A new record whose value was never changed from the
+  # default means the same as a missing row, so don't insert it.
+  def changed_for_autosave?
+    return false if new_record? && value == default_value
+
+    super
+  end
+
   # Switches State Machine
   #
   #

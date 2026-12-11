@@ -436,6 +436,69 @@ class SettingsTest < ActiveSupport::TestCase
     assert_equal false, settings.reload.monthly_charging_enabled
   end
 
+  test 'reading a missing switch does not persist it on settings save' do
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+    assert settings.web_hooks_denied?
+    settings.tracker_code = 'UA-123456'
+
+    audits = Audited::Audit.where(auditable_type: AccountSetting.name, associated: @provider)
+    AccountSetting.with_synchronous_auditing { settings.save! }
+
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+    tracker_code_id = @provider.account_settings.find_by!(type: AccountSetting::TrackerCode.sti_name).id
+    assert_equal [tracker_code_id], audits.pluck(:auditable_id)
+  end
+
+  test 'reading a missing switch does not persist it on account save' do
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+    assert settings.web_hooks_denied?
+
+    @provider.save!
+
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+  end
+
+  test 'allowing a missing switch without saving persists it on settings save' do
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+
+    assert settings.web_hooks.allow(false)
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+    settings.save!
+
+    assert_equal %w[hidden], web_hooks_switch_values
+  end
+
+  test 'allowing a missing switch without saving persists it on account save' do
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+
+    assert settings.web_hooks.allow(false)
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+    @provider.save!
+
+    assert_equal %w[hidden], web_hooks_switch_values
+  end
+
+  test 'allowing then denying a missing switch before saving does not persist it' do
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+
+    assert settings.web_hooks.allow(false)
+    assert settings.web_hooks.deny(false)
+    settings.save!
+
+    assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+  end
+
+  test 'denying a persisted switch without saving persists the change on settings save' do
+    settings.allow_web_hooks!
+    assert_equal %w[hidden], web_hooks_switch_values
+
+    assert settings.web_hooks.deny(false)
+    assert_equal %w[hidden], web_hooks_switch_values
+    settings.save!
+
+    assert_equal %w[denied], web_hooks_switch_values
+  end
+
   class PersistedTest < ActiveSupport::TestCase
     test 'false when account is nil' do
       settings = Settings.new
@@ -547,6 +610,10 @@ class SettingsTest < ActiveSupport::TestCase
 
   def setting_rows(klass)
     @provider.account_settings.where(type: klass.sti_name).count
+  end
+
+  def web_hooks_switch_values
+    @provider.account_settings.where(type: AccountSetting::WebHooksSwitch.sti_name).pluck(:value)
   end
 
   def stale_setting_records
