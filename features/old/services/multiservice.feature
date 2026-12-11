@@ -10,8 +10,6 @@ Feature: Multiservice feature
     And a default service of provider "foo.3scale.localhost" has name "Fancy API"
 
   Scenario: Can create new service setting
-    Given the provider has the following setting:
-      | can create service | true |
     When I am on the provider dashboard
     Then I should see "Create Product"
     Then I should see "Create Backend"

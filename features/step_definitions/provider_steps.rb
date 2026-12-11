@@ -135,7 +135,7 @@ Given "{provider} has an sso integration for the admin portal" do |provider|
 end
 
 Given "{provider} has sso {enabled} for all users" do |provider, enabled|
-  provider.settings.update_column(:enforce_sso, enabled)
+  provider.settings.update_attribute(:enforce_sso, enabled)
 end
 
 And /^the sso integration is (published|hidden)$/ do |state|
@@ -215,7 +215,7 @@ Given('Provider has setup RH SSO') do
   @provider.update_attribute(:default_account_plan, @provider.account_plans.first)
 
   plans = service.service_plans
-  plans.default!(plans.default_or_first || plans.first)
+  plans.default!(plans.default || plans.published.first || plans.first)
 
   FactoryBot.create(:application_plan, name: 'Base',
                                        issuer: @provider.first_service!,
@@ -309,7 +309,7 @@ Given(/^the provider account allows signups$/) do
   @provider.update_attribute(:default_account_plan, @provider.account_plans.first)
 
   plans = service.service_plans
-  plans.default!(plans.default_or_first || plans.first)
+  plans.default!(plans.default || plans.published.first || plans.first)
   FactoryBot.create(:application_plan, name: 'Base', issuer: service, default: true)
 end
 
