@@ -398,6 +398,34 @@ class ProxyConfigTest < ActiveSupport::TestCase # rubocop:disable Metrics/ClassL
     assert proxy_config.contains_metric? metric.id
   end
 
+  # Pruning old configs is simulated with a plain SQL delete, like Proxy `has_many :proxy_configs, dependent: :delete_all`.
+
+  test 'version of a deleted newest config is not reused' do
+    proxy = FactoryBot.create(:proxy)
+    configs = %w[host1 host2 host3].map { |host| FactoryBot.create(:proxy_config, proxy: proxy, content: json_content(hosts: [host])) }
+    assert_equal [1, 2, 3], configs.map(&:version)
+
+    configs.last.delete
+
+    new_config = FactoryBot.create(:proxy_config, proxy: proxy, content: json_content(hosts: ['host4']))
+    assert_equal 4, new_config.version
+  end
+
+  test 'version numbering continues after the older configs are deleted' do
+    proxy = FactoryBot.create(:proxy)
+    ProxyConfig::ENVIRONMENTS.each do |environment|
+      5.times { FactoryBot.create(:proxy_config, proxy: proxy, environment: environment) }
+    end
+
+    proxy.proxy_configs.where(version: [1, 2, 4]).delete_all
+
+    assert_equal [['production', 5], ['sandbox', 5]],
+                 proxy.proxy_configs.current_versions.order(:environment).pluck(:environment, :version)
+    ProxyConfig::ENVIRONMENTS.each do |environment|
+      assert_equal 6, FactoryBot.create(:proxy_config, proxy: proxy, environment: environment).version
+    end
+  end
+
   private
 
   def json_content(hosts: [])
