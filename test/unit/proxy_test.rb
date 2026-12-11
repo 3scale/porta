@@ -723,6 +723,25 @@ class ProxyTest < ActiveSupport::TestCase
     end
   end
 
+  test '#pending_affecting_changes? is not affected by deleted older sandbox configs' do
+    proxy = FactoryBot.create(:simple_proxy)
+    travel_to(1.minute.ago) { FactoryBot.create(:proxy_config, proxy: proxy, environment: :sandbox) } # predates the change
+    proxy.affecting_change_history.touch
+    FactoryBot.create(:proxy_config, proxy: proxy, environment: :sandbox) # newest: after the change
+
+    assert_not proxy.pending_affecting_changes?
+
+    proxy.proxy_configs.sandbox.where(version: 1).delete_all
+
+    assert_not proxy.pending_affecting_changes?
+
+    travel_to(1.second.from_now) do
+      proxy.affecting_change_history.touch
+
+      assert proxy.pending_affecting_changes?
+    end
+  end
+
   test '#affecting_change_history with fibers' do
     class ProxyWithFiber < ::Proxy
       def create_proxy_config_affecting_change(*)

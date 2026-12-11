@@ -420,10 +420,37 @@ class ProxyConfigTest < ActiveSupport::TestCase # rubocop:disable Metrics/ClassL
     proxy.proxy_configs.where(version: [1, 2, 4]).delete_all
 
     assert_equal [['production', 5], ['sandbox', 5]],
-                 proxy.proxy_configs.current_versions.order(:environment).pluck(:environment, :version)
+                 proxy.proxy_configs.current_versions.pluck(:environment, :version).sort
     ProxyConfig::ENVIRONMENTS.each do |environment|
       assert_equal 6, FactoryBot.create(:proxy_config, proxy: proxy, environment: environment).version
     end
+  end
+
+  # Old versions can be deleted, the current (highest) version of each environment must not be.
+
+  test 'only configs that are not the newest of their environment can be destroyed' do
+    proxy = FactoryBot.create(:proxy)
+    sandbox_v1 = FactoryBot.create(:proxy_config, proxy: proxy, environment: 'sandbox')
+    production_v1 = FactoryBot.create(:proxy_config, proxy: proxy, environment: 'production')
+
+    assert_not sandbox_v1.destroy, 'the only config of an environment is the current one'
+
+    sandbox_v2 = FactoryBot.create(:proxy_config, proxy: proxy, environment: 'sandbox')
+
+    assert_not sandbox_v2.destroy, 'the newest config of an environment is the current one'
+    assert_not production_v1.destroy, 'a newer config in another environment does not make it old'
+    assert sandbox_v1.destroy
+    assert_not ProxyConfig.exists?(sandbox_v1.id)
+    assert_equal [sandbox_v2.id, production_v1.id].sort, proxy.proxy_configs.pluck(:id).sort
+  end
+
+  test 'destroying the proxy still removes all its configs' do
+    proxy = FactoryBot.create(:proxy)
+    ProxyConfig::ENVIRONMENTS.each { |environment| FactoryBot.create_list(:proxy_config, 2, proxy: proxy, environment: environment) }
+
+    proxy.destroy!
+
+    assert_not ProxyConfig.exists?(proxy_id: proxy.id)
   end
 
   private

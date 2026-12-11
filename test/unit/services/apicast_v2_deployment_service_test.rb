@@ -157,6 +157,32 @@ class ApicastV2DeploymentServiceTest < ActiveSupport::TestCase
     end
   end
 
+  # Deleting older configs (the newest one is kept) must not change how new deployments are deduplicated,
+  # numbered and promoted. Pruning is simulated with a plain SQL delete.
+  test 'deployment and promotion are not affected by deleted older configs' do
+    rule = FactoryBot.create(:proxy_rule, proxy: @proxy, pattern: '/v1')
+    deploy_as(nil)
+    change_pattern_without_touching_proxy(rule, '/v2')
+    deploy_as(nil)
+    change_pattern_without_touching_proxy(rule, '/v3')
+    newest = deploy_as(nil)
+    assert_equal 3, newest.version
+
+    @proxy.proxy_configs.sandbox.where(version: [1, 2]).delete_all
+
+    assert_no_difference(-> { @proxy.proxy_configs.count }) do
+      assert_equal newest, deploy_as(nil)
+    end
+
+    change_pattern_without_touching_proxy(rule, '/v4')
+    new_config = deploy_as(nil)
+    assert_equal 4, new_config.version
+
+    promoted = ProxyDeploymentService.call(@proxy, environment: :production)
+    assert promoted.persisted?
+    assert_equal new_config.content, promoted.content
+  end
+
   private
 
   # Reload: the factory-built proxy has stale in-memory attributes, which would also change the content.
