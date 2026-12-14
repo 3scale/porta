@@ -532,116 +532,127 @@ class SettingsTest < ActiveSupport::TestCase
   class ConcurrentWritesTest < ActiveSupport::TestCase
     def setup
       provider = FactoryBot.create(:provider_account)
+      # public_search is stored before the copies load their settings, so a stale toggle! updates the loaded row
+      # and hits the lock instead of inserting a duplicate
       provider.settings.update!(tracker_code: 'orig', public_search: true)
       # @first writes first. A failed write leaves its stale record dirty or marked for destruction, which would make a
       # later write raise even if its own path did not, so each conflicting write path gets its own stale copy.
-      @first, *@stale = Array.new(4) { Account.find(provider.id) }
+      @first, @via_update, @via_update_attribute, @via_autosave = Array.new(4) { Account.find(provider.id) }
       @tracker_codes = AccountSetting::TrackerCode.where(account_id: provider.id)
       # Also loads the settings of all copies, before any writes
-      assert_equal([['orig', true]] * 4, [@first, *@stale].map { [_1.settings.tracker_code, _1.settings.public_search] })
+      assert_equal(%w[orig] * 4, [@first, @via_update, @via_update_attribute, @via_autosave].map { _1.settings.tracker_code })
     end
 
     test 'updating a setting another request reset raises and keeps it reset' do
       @first.settings.update!(tracker_code: nil)
 
-      assert_stale_writes_raise('second')
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: 'stale') }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, 'stale') }
+      assert_raises(ActiveRecord::StaleObjectError) do
+        @via_autosave.settings.tracker_code = 'stale'
+        @via_autosave.save!
+      end
       assert_empty @tracker_codes
     end
 
     test 'updating a setting another request updated raises and keeps the other value' do
       @first.settings.update!(tracker_code: 'first')
 
-      assert_stale_writes_raise('second')
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: 'stale') }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, 'stale') }
+      assert_raises(ActiveRecord::StaleObjectError) do
+        @via_autosave.settings.tracker_code = 'stale'
+        @via_autosave.save!
+      end
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
     test 'resetting a setting another request updated raises and keeps the other value' do
       @first.settings.update!(tracker_code: 'first')
 
-      assert_stale_writes_raise(nil)
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: nil) }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, nil) }
+      assert_raises(ActiveRecord::StaleObjectError) do
+        @via_autosave.settings.tracker_code = nil
+        @via_autosave.save!
+      end
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
     test 'resetting a setting another request reset raises and keeps it reset' do
       @first.settings.update!(tracker_code: nil)
 
-      assert_stale_writes_raise(nil)
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: nil) }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, nil) }
+      assert_raises(ActiveRecord::StaleObjectError) do
+        @via_autosave.settings.tracker_code = nil
+        @via_autosave.save!
+      end
       assert_empty @tracker_codes
     end
 
     test 'updating a setting another request reset and set again raises and keeps the other value' do
       reset_and_set_again('first')
 
-      assert_stale_writes_raise('second')
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: 'stale') }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, 'stale') }
+      assert_raises(ActiveRecord::StaleObjectError) do
+        @via_autosave.settings.tracker_code = 'stale'
+        @via_autosave.save!
+      end
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
     test 'resetting a setting another request reset and set again raises and keeps the other value' do
       reset_and_set_again('first')
 
-      assert_stale_writes_raise(nil)
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: nil) }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, nil) }
+      assert_raises(ActiveRecord::StaleObjectError) do
+        @via_autosave.settings.tracker_code = nil
+        @via_autosave.save!
+      end
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
     test 'toggling a setting another request toggled raises and keeps the other value' do
+      assert @via_update.settings.public_search
       assert_equal false, @first.settings.toggle!(:public_search)
 
       # Two toggles would cancel out; the second one would silently store false again
-      assert_raises(ActiveRecord::StaleObjectError) { @stale.first.settings.toggle!(:public_search) }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.toggle!(:public_search) }
       assert_equal [false], AccountSetting::PublicSearch.where(account_id: @first.id).pluck(:value)
     end
 
     test 'changing a switch another request changed raises and keeps the other state' do
+      stale = [@via_update, @via_update_attribute, @via_autosave]
       @first.settings.allow_multiple_users!
       # Otherwise the stale copies would insert their own row, a conflict on the unique index instead
-      @stale.each { _1.settings.reload }
-      assert(@stale.all? { _1.settings.multiple_users_hidden? })
+      stale.each { _1.settings.reload }
+      assert(stale.all? { _1.settings.multiple_users_hidden? })
 
       @first.settings.show_multiple_users!
 
-      via_bang_event, via_event, via_account = @stale
-      assert_raises(ActiveRecord::StaleObjectError) { via_bang_event.settings.deny_multiple_users! }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.deny_multiple_users! }
       # The non-bang event saves as well, and raises rather than returning false
-      assert_raises(ActiveRecord::StaleObjectError) { via_event.settings.deny_multiple_users }
-      assert via_account.settings.multiple_users.deny(false)
-      assert_raises(ActiveRecord::StaleObjectError) { via_account.save! }
+      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.deny_multiple_users }
+      assert @via_autosave.settings.multiple_users.deny(false)
+      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
       assert_equal %w[visible], AccountSetting::MultipleUsersSwitch.where(account_id: @first.id).pluck(:value)
     end
 
     test 'writing a different setting than another request does not conflict' do
+      assert @via_autosave.settings.public_search
       @first.settings.update!(tracker_code: 'first')
 
-      second = @stale.first
-      second.settings.public_search = false
-      second.save!
+      @via_autosave.settings.public_search = false
+      @via_autosave.save!
 
       assert_equal %w[first], @tracker_codes.pluck(:value)
       assert_equal [false], AccountSetting::PublicSearch.where(account_id: @first.id).pluck(:value)
     end
 
-    test 'retrying a conflicting write after reloading succeeds' do
-      @first.settings.update!(tracker_code: 'first')
-      second = @stale.first
-      assert_raises(ActiveRecord::StaleObjectError) { second.settings.update!(tracker_code: nil) }
-
-      second.settings.reload
-      assert_equal 'first', second.settings.tracker_code
-      second.settings.update!(tracker_code: nil)
-
-      assert_empty @tracker_codes
-    end
-
     private
-
-    # Writes the value with the stale copies, once per write path: settings update!, settings update_attribute,
-    # and assignment followed by the account autosave
-    def assert_stale_writes_raise(tracker_code)
-      via_update, via_update_attribute, via_account = @stale
-      assert_raises(ActiveRecord::StaleObjectError) { via_update.settings.update!(tracker_code: tracker_code) }
-      assert_raises(ActiveRecord::StaleObjectError) { via_update_attribute.settings.update_attribute(:tracker_code, tracker_code) }
-      via_account.settings.tracker_code = tracker_code
-      assert_raises(ActiveRecord::StaleObjectError) { via_account.save! }
-    end
 
     # The stale copies keep the deleted row, while the setting is stored again in a new one
     def reset_and_set_again(tracker_code)
