@@ -131,7 +131,7 @@ class Finance::BillingStrategyTimezoneTest < ActiveSupport::TestCase
     assert_not_empty @provider.buyer_invoices.reload, 'Invoice not created when now.day should be 1 (UTC)'
   end
 
-  test 'billing includes the spring DST transition and only the March UTC period once' do
+  test 'billing counts hits before and after the spring DST offset change and does not charge them again on rerun' do
     # The setup gives both accounts Pacific Time, but usage and billing periods use UTC.
     # March 1 at 00:30 UTC is still February 28 at 16:30 Pacific; it belongs to March's invoice.
     # On March 9, Pacific clocks jump from 01:59 to 03:00: the two transition hits
@@ -149,7 +149,7 @@ class Finance::BillingStrategyTimezoneTest < ActiveSupport::TestCase
     )
   end
 
-  test 'billing includes both occurrences of the fall DST hour and only the November UTC period once' do
+  test 'billing counts hits in both occurrences of the repeated fall DST hour and does not charge them again on rerun' do
     # The accounts still use Pacific Time, while the invoice covers November in UTC.
     # November 1 at 00:30 UTC is October 31 at 17:30 Pacific; it belongs to November's invoice.
     # On November 2, clocks go back from 02:00 to 01:00. The transition hits are
