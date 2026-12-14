@@ -548,10 +548,8 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: 'stale') }
       assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, 'stale') }
-      assert_raises(ActiveRecord::StaleObjectError) do
-        @via_autosave.settings.tracker_code = 'stale'
-        @via_autosave.save!
-      end
+      @via_autosave.settings.tracker_code = 'stale'
+      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
       assert_empty @tracker_codes
     end
 
@@ -560,10 +558,8 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: 'stale') }
       assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, 'stale') }
-      assert_raises(ActiveRecord::StaleObjectError) do
-        @via_autosave.settings.tracker_code = 'stale'
-        @via_autosave.save!
-      end
+      @via_autosave.settings.tracker_code = 'stale'
+      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
@@ -572,10 +568,8 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: nil) }
       assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, nil) }
-      assert_raises(ActiveRecord::StaleObjectError) do
-        @via_autosave.settings.tracker_code = nil
-        @via_autosave.save!
-      end
+      @via_autosave.settings.tracker_code = nil
+      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
@@ -584,10 +578,8 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: nil) }
       assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, nil) }
-      assert_raises(ActiveRecord::StaleObjectError) do
-        @via_autosave.settings.tracker_code = nil
-        @via_autosave.save!
-      end
+      @via_autosave.settings.tracker_code = nil
+      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
       assert_empty @tracker_codes
     end
 
@@ -596,10 +588,8 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: 'stale') }
       assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, 'stale') }
-      assert_raises(ActiveRecord::StaleObjectError) do
-        @via_autosave.settings.tracker_code = 'stale'
-        @via_autosave.save!
-      end
+      @via_autosave.settings.tracker_code = 'stale'
+      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
@@ -608,10 +598,8 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: nil) }
       assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, nil) }
-      assert_raises(ActiveRecord::StaleObjectError) do
-        @via_autosave.settings.tracker_code = nil
-        @via_autosave.save!
-      end
+      @via_autosave.settings.tracker_code = nil
+      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
       assert_equal %w[first], @tracker_codes.pluck(:value)
     end
 
@@ -625,7 +613,7 @@ class SettingsTest < ActiveSupport::TestCase
     end
 
     test 'changing a switch another request changed raises and keeps the other state' do
-      stale = [@via_update, @via_update_attribute, @via_autosave]
+      via_bang_event, via_event, via_autosave = stale = [@via_update, @via_update_attribute, @via_autosave]
       @first.settings.allow_multiple_users!
       # Otherwise the stale copies would insert their own row, a conflict on the unique index instead
       stale.each { _1.settings.reload }
@@ -633,11 +621,11 @@ class SettingsTest < ActiveSupport::TestCase
 
       @first.settings.show_multiple_users!
 
-      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.deny_multiple_users! }
+      assert_raises(ActiveRecord::StaleObjectError) { via_bang_event.settings.deny_multiple_users! }
       # The non-bang event saves as well, and raises rather than returning false
-      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.deny_multiple_users }
-      assert @via_autosave.settings.multiple_users.deny(false)
-      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
+      assert_raises(ActiveRecord::StaleObjectError) { via_event.settings.deny_multiple_users }
+      assert via_autosave.settings.multiple_users.deny(false)
+      assert_raises(ActiveRecord::StaleObjectError) { via_autosave.save! }
       assert_equal %w[visible], AccountSetting::MultipleUsersSwitch.where(account_id: @first.id).pluck(:value)
     end
 
