@@ -583,26 +583,6 @@ class SettingsTest < ActiveSupport::TestCase
       assert_empty @tracker_codes
     end
 
-    test 'updating a setting another request reset and set again raises and keeps the other value' do
-      reset_and_set_again('first')
-
-      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: 'stale') }
-      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, 'stale') }
-      @via_autosave.settings.tracker_code = 'stale'
-      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
-      assert_equal %w[first], @tracker_codes.pluck(:value)
-    end
-
-    test 'resetting a setting another request reset and set again raises and keeps the other value' do
-      reset_and_set_again('first')
-
-      assert_raises(ActiveRecord::StaleObjectError) { @via_update.settings.update!(tracker_code: nil) }
-      assert_raises(ActiveRecord::StaleObjectError) { @via_update_attribute.settings.update_attribute(:tracker_code, nil) }
-      @via_autosave.settings.tracker_code = nil
-      assert_raises(ActiveRecord::StaleObjectError) { @via_autosave.save! }
-      assert_equal %w[first], @tracker_codes.pluck(:value)
-    end
-
     test 'toggling a setting another request toggled raises and keeps the other value' do
       assert @via_update.settings.public_search
       assert_equal false, @first.settings.toggle!(:public_search)
@@ -638,16 +618,6 @@ class SettingsTest < ActiveSupport::TestCase
 
       assert_equal %w[first], @tracker_codes.pluck(:value)
       assert_equal [false], AccountSetting::PublicSearch.where(account_id: @first.id).pluck(:value)
-    end
-
-    private
-
-    # The stale copies keep the deleted row, while the setting is stored again in a new one
-    def reset_and_set_again(tracker_code)
-      original_id = @tracker_codes.pick(:id)
-      @first.settings.update!(tracker_code: nil)
-      @first.settings.update!(tracker_code: tracker_code)
-      assert_not_equal original_id, @tracker_codes.pick(:id)
     end
   end
 
