@@ -98,9 +98,8 @@ class Settings
       # Records were validated by valid? above, as ActiveRecord autosave does
       to_persist.select(&:changed_for_autosave?).each { _1.save!(validate: false) }
 
-      # destroy! is used internally by CollectionProxy#destroy, so failures raise
-      # instead of returning false. Acceptable: a destroy failure here means
-      # something is seriously broken (no callbacks exist on AccountSetting).
+      # destroy! is used internally by CollectionProxy#destroy, so failures raise instead of returning false.
+      # A row a concurrent request updated or deleted raises StaleObjectError (lock_version), failing loudly.
       account.account_settings.destroy(*to_destroy) if to_destroy.any?
     end
     true

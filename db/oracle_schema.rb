@@ -30,6 +30,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_06_20_000000) do
     t.integer "tenant_id", limit: 19, precision: 19
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "lock_version", precision: 38, default: 0, null: false
     t.index ["account_id", "type"], name: "index_account_settings_on_account_id_and_type", unique: true
   end
 

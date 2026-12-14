@@ -447,11 +447,14 @@ class SettingsTest < ActiveSupport::TestCase
 
   test 'reading a missing switch does not persist it on account save' do
     assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+    assert_equal 0, setting_rows(AccountSetting::TrackerCode)
     assert settings.web_hooks_denied?
+    settings.tracker_code = 'UA-123456'
 
     @provider.save!
 
     assert_equal 0, setting_rows(AccountSetting::WebHooksSwitch)
+    assert_equal %w[UA-123456], @provider.account_settings.where(type: AccountSetting::TrackerCode.sti_name).pluck(:value)
   end
 
   test 'allowing a missing switch without saving persists it on settings save' do
@@ -522,6 +525,72 @@ class SettingsTest < ActiveSupport::TestCase
       # Remains persisted even when settings have in-memory modifications
       settings.tracker_code = 'UA-fff'
       assert settings.persisted?
+    end
+  end
+
+  # Two separately loaded accounts stand for two concurrent requests that read the settings before either writes
+  class ConcurrentWritesTest < ActiveSupport::TestCase
+    def setup
+      provider = FactoryBot.create(:provider_account)
+      provider.settings.update!(tracker_code: 'orig')
+      @first, @second = Array.new(2) { Account.find(provider.id) }
+      @tracker_codes = AccountSetting::TrackerCode.where(account_id: provider.id)
+      # Also loads the settings of both copies, before either writes
+      assert_equal(%w[orig orig], [@first, @second].map { _1.settings.tracker_code })
+    end
+
+    test 'updating a setting another request reset raises and keeps it reset' do
+      @first.settings.update!(tracker_code: nil)
+
+      assert_raises(ActiveRecord::StaleObjectError) { @second.settings.update!(tracker_code: 'second') }
+      assert_empty @tracker_codes
+    end
+
+    test 'updating a setting another request updated raises and keeps the other value' do
+      @first.settings.update!(tracker_code: 'first')
+
+      assert_raises(ActiveRecord::StaleObjectError) { @second.settings.update!(tracker_code: 'second') }
+      assert_equal %w[first], @tracker_codes.pluck(:value)
+    end
+
+    test 'resetting a setting another request updated raises and keeps the other value' do
+      @first.settings.update!(tracker_code: 'first')
+
+      assert_raises(ActiveRecord::StaleObjectError) { @second.settings.update!(tracker_code: nil) }
+      assert_equal %w[first], @tracker_codes.pluck(:value)
+    end
+
+    test 'resetting with update_attribute a setting another request updated raises and keeps the other value' do
+      @first.settings.update!(tracker_code: 'first')
+
+      assert_raises(ActiveRecord::StaleObjectError) { @second.settings.update_attribute(:tracker_code, nil) }
+      assert_equal %w[first], @tracker_codes.pluck(:value)
+    end
+
+    test 'resetting a setting another request reset raises and keeps it reset' do
+      @first.settings.update!(tracker_code: nil)
+
+      assert_raises(ActiveRecord::StaleObjectError) { @second.settings.update!(tracker_code: nil) }
+      assert_empty @tracker_codes
+    end
+
+    test 'resetting with update_attribute a setting another request reset raises and keeps it reset' do
+      @first.settings.update!(tracker_code: nil)
+
+      assert_raises(ActiveRecord::StaleObjectError) { @second.settings.update_attribute(:tracker_code, nil) }
+      assert_empty @tracker_codes
+    end
+
+    test 'changing a switch another request changed raises and keeps the other state' do
+      @first.settings.allow_multiple_users!
+      # Otherwise the second request would insert its own row, a conflict on the unique index instead
+      @second.settings.reload
+      assert @second.settings.multiple_users_hidden?
+
+      @first.settings.show_multiple_users!
+
+      assert_raises(ActiveRecord::StaleObjectError) { @second.settings.deny_multiple_users! }
+      assert_equal %w[visible], AccountSetting::MultipleUsersSwitch.where(account_id: @first.id).pluck(:value)
     end
   end
 
