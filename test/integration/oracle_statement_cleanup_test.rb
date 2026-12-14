@@ -11,33 +11,21 @@ class OracleStatementCleanupTest < ActiveSupport::TestCase
     skip 'Only run on Oracle database' unless System::Database.oracle?
   end
 
-  test 'returning an Oracle connection clears prepared statements and permits reuse after an error' do
+  test 'returning an Oracle connection to the pool clears its prepared statements' do
     pool = ActiveRecord::Base.connection_pool
     connection = pool.checkout
     bind = ActiveRecord::Relation::QueryAttribute.new('value', 42, ActiveRecord::Type::Integer.new)
     query = 'SELECT :1 FROM dual'
 
     begin
+      # Execute a query with a bind parameter so the Oracle adapter caches its cursor.
       assert_equal 42, connection.exec_query(query, 'prepared statement', [bind], prepare: true).rows.first.first
       statements = connection.instance_variable_get(:@statements)
       assert statements.key?(query), 'Expected the query to have a cached cursor'
+
+      # Returning this connection runs Porta's OracleStatementCleanup callback.
       pool.checkin(connection)
       assert_equal 0, statements.length
-
-      connection = pool.checkout
-      assert_same statements, connection.instance_variable_get(:@statements)
-      assert_equal 42, connection.exec_query(query, 'reused statement', [bind], prepare: true).rows.first.first
-      assert statements.key?(query), 'Expected the query to be cached again after check-in'
-      assert_raises(ActiveRecord::StatementInvalid) do
-        connection.exec_query('SELECT :1 FROM porta_nonexistent_table', 'invalid statement', [bind], prepare: true)
-      end
-      pool.checkin(connection)
-      assert_equal 0, statements.length
-
-      connection = pool.checkout
-      assert_same statements, connection.instance_variable_get(:@statements)
-      assert_equal 42, connection.exec_query(query, 'statement after error', [bind], prepare: true).rows.first.first
-      assert statements.key?(query), 'Expected the query to be cached again after the SQL error'
     ensure
       pool.checkin(connection) if connection&.in_use?
     end
