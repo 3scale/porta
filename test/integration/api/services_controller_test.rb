@@ -390,7 +390,7 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
     test 'usage rules page renders plan change radio buttons with correct param name' do
       get usage_rules_admin_service_path(service)
       assert_response :success
-      assert_select "input[type=radio][name='service[buyer_plan_change_permission]']", count: 2
+      assert_equal %w[request direct], plan_change_permission_values
     end
 
     test 'usage rules page shows all plan change options when finance is allowed' do
@@ -398,7 +398,7 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
 
       get usage_rules_admin_service_path(service)
       assert_response :success
-      assert_select "input[type=radio][name='service[buyer_plan_change_permission]']", count: 5
+      assert_equal %w[request direct credit_card request_credit_card none], plan_change_permission_values
     end
 
     test 'usage rules page hides credit card options when master is on-premises' do
@@ -410,7 +410,7 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
       logout! && login!(master)
       get usage_rules_admin_service_path(master.default_service)
       assert_response :success
-      assert_select "input[type=radio][name='service[buyer_plan_change_permission]']", count: 2
+      assert_equal %w[request direct], plan_change_permission_values
     end
 
     test 'update buyer_plan_change_permission persists the value' do
@@ -431,6 +431,11 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
       assert_select "input[name='service[buyer_plan_change_permission]'][value='direct'][checked='checked']", count: 1
     end
 
+    private
+
+    def plan_change_permission_values
+      css_select("input[type=radio][name='service[buyer_plan_change_permission]']").pluck('value')
+    end
   end
 
   class MemberPermissions < self
