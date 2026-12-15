@@ -38,6 +38,11 @@ class AccountSettingTest < ActiveSupport::TestCase
     end
   end
 
+  test 'switch keeps the value given to new' do
+    assert_equal 'hidden', AccountSetting::WebHooksSwitch.new(value: 'hidden').value
+    assert_equal 'denied', AccountSetting::WebHooksSwitch.new.value
+  end
+
   test 'find_sti_class reports error and falls back to base class for unknown type' do
     account = FactoryBot.create(:simple_provider)
     setting = AccountSetting::PermissionsPolicyHeaderAdmin.create!(

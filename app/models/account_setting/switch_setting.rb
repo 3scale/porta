@@ -42,7 +42,11 @@ class AccountSetting::SwitchSetting < AccountSetting
   #  |             |
   #  +-------------+
   #
-  state_machine :state, initial: 'denied' do
+  # The machine runs on the derived state, not on the value column: globally_denied? must make the switch read as
+  # denied, and doing that via value would mean overriding its getter so it no longer matches the stored data.
+  # initialize: false because the value attribute default already provides the initial state, and initializing would
+  # overwrite a value passed to new.
+  state_machine :state, initial: 'denied', initialize: false do
     before_transition do |record|
       throw :halt if record.globally_denied?
       unless record.account.provider?
