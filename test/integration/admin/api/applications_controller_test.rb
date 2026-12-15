@@ -218,21 +218,20 @@ class Admin::Api::ApplicationsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # The conditional GET is decided on the records of the page that the ID query and the data query already
-  # loaded, there is no query of its own to check freshness.  So a 304 on page 2 runs the same queries as
-  # the 200, minus the preloads and the rendering.  The COUNT for the pagination total still runs, because
-  # WillPaginate computes it together with the page, before the freshness check.
   test 'paginated index answers 304 from the loaded page without any query of its own, and 200 after a record of the page was modified' do
-    skip_unless_mysql
+    other_service = FactoryBot.create(:service, account: @provider)
+    other_plan = FactoryBot.create(:application_plan, issuer: other_service)
 
-    4.times do
+    [@plan, other_plan, @plan, other_plan].each do |plan|
       buyer = FactoryBot.create(:buyer_account, provider_account: @provider)
-      FactoryBot.create(:cinstance, user_account: buyer, plan: @plan)
+      FactoryBot.create(:cinstance, user_account: buyer, plan: plan)
     end
     params = { access_token: @token, page: 2, per_page: 2 }
 
-    get '/admin/api/applications.json', params: params
-    assert_response :success
+    queries_200 = capture_sql_queries do
+      get '/admin/api/applications.json', params: params
+      assert_response :success
+    end
     etag = response.headers['ETag']
     last_modified = response.headers['Last-Modified']
     assert_not_nil etag
@@ -241,19 +240,28 @@ class Admin::Api::ApplicationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, page_ids.size
     conditional_headers = { 'HTTP_IF_NONE_MATCH' => etag, 'HTTP_IF_MODIFIED_SINCE' => last_modified }
 
-    queries = capture_sql_queries do
+    queries_304 = capture_sql_queries do
       get '/admin/api/applications.json', params: params, headers: conditional_headers
       assert_response :not_modified
     end
-    cinstance_queries = queries.grep(/FROM `cinstances`/)
+    cinstance_queries = queries_304.grep(/FROM `cinstances`/)
+
+    assert_empty queries_304.grep(/\bCOUNT\s*\(.*\bFROM\s+["`]?cinstances\b/i), queries_304.join("\n")
 
     # The page is loaded once, by the ID query and the data query.
-    assert_equal 1, cinstance_queries.grep(ID_QUERY).size, queries.join("\n")
-    assert_equal 1, cinstance_queries.grep(DATA_QUERY).size, queries.join("\n")
+    if System::Database.mysql?
+      assert_equal 1, cinstance_queries.grep(ID_QUERY).size, queries_304.join("\n")
+      assert_equal 1, cinstance_queries.grep(DATA_QUERY).size, queries_304.join("\n")
+    end
     # No query was made for the freshness, such as MAX(updated_at) or a count of the modified records.
-    assert_empty queries.grep(/\bMAX\(|\bupdated_at\b.*\bCOUNT\b|\bCOUNT\b.*\bupdated_at\b/i), queries.join("\n")
+    assert_empty queries_304.grep(/\bMAX\(|\bupdated_at\b.*\bCOUNT\b|\bCOUNT\b.*\bupdated_at\b/i), queries_304.join("\n")
     # The associations are for the response body only, a 304 does not load them.
-    assert_empty queries.grep(/FROM `(?:plans|services)` WHERE `(?:plans|services)`\.`id` IN/), queries.join("\n")
+    %w[plans services].each do |table|
+      preload_query = /\bFROM \W*#{table}\W* WHERE .*\bid\W* IN\b/i
+
+      assert_not_empty queries_200.grep(preload_query), queries_200.join("\n")
+      assert_empty queries_304.grep(preload_query), queries_304.join("\n")
+    end
 
     # Bump updated_at manually, because otherwise it could be the same as the Last-Modified timestamp.
     modified = Cinstance.find(page_ids.first)
