@@ -304,6 +304,24 @@ class IntegrationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal production.content, staging.content
   end
 
+  test 'promote to production reports an error when the config could not be promoted' do
+    FactoryBot.create(:service_token, service: service)
+    proxy.update_columns(apicast_configuration_driven: true)
+    FactoryBot.create(:proxy_config, proxy: proxy, environment: 'sandbox')
+
+    patch promote_to_production_admin_service_integration_path(service_id: service.id)
+    assert_not_nil flash[:success]
+
+    # the same sandbox config cannot be cloned to production again
+    assert_no_difference(-> { proxy.proxy_configs.production.count }) do
+      patch promote_to_production_admin_service_integration_path(service_id: service.id)
+    end
+
+    assert_response :redirect
+    assert_nil flash[:success]
+    assert_not_nil flash[:danger]
+  end
+
   private
 
   def service
