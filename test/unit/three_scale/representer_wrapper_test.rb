@@ -45,7 +45,8 @@ class ThreeScale::RepresenterWrapperTest < ActiveSupport::TestCase
     assert_equal 'record-42', representer.to_param
     assert_equal 'Example', representer.name
     assert_equal '{"record":{"id":42,"name":"Example"}}', representer.to_json
-    assert_not_includes record.singleton_class.ancestors, InlineRepresenter
+    assert_equal Record.ancestors, record.singleton_class.ancestors.drop(1)
+    assert_empty record.singleton_methods
   end
 
   test 'uses the wrapper from collection items' do
