@@ -32,6 +32,12 @@ class AccountSettingTest < ActiveSupport::TestCase
     end
   end
 
+  test 'switches do not define state scopes' do
+    %i[with_state with_states without_state without_states].each do |scope|
+      assert_not AccountSetting::FinanceSwitch.respond_to?(scope), "#{scope} should not be defined"
+    end
+  end
+
   test 'find_sti_class reports error and falls back to base class for unknown type' do
     account = FactoryBot.create(:simple_provider)
     setting = AccountSetting::PermissionsPolicyHeaderAdmin.create!(

@@ -69,6 +69,12 @@ class AccountSetting::SwitchSetting < AccountSetting
     end
   end
 
+  # state_machines always defines with_/without_state scopes on the attribute name, but there is no state column
+  # (the state is stored in value, and missing rows or globally denied switches can't be queried that way)
+  singleton_class.class_eval do
+    %i[with_state with_states without_state without_states].each { undef_method _1 }
+  end
+
   def allowed?
     !denied?
   end
