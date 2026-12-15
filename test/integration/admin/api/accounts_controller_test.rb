@@ -147,13 +147,17 @@ class Admin::Api::AccountsControllerTest < ActionDispatch::IntegrationTest
       buyer.account_settings.delete_all
 
       assert_difference(PaymentDetail.method(:count), 0) do
-        get admin_api_account_path(buyer, format: :xml, access_token: token.plaintext_value)
-        assert_response :success
+        assert_no_difference(-> { buyer.account_settings.count }) do
+          get admin_api_account_path(buyer, format: :xml, access_token: token.plaintext_value)
+          assert_response :success
+        end
       end
 
       assert_difference(PaymentDetail.method(:count), 1) do
+        assert_no_difference(-> { buyer.account_settings.count }) do
           get admin_api_account_path(buyer, format: :xml, provider_key: provider.provider_key)
           assert_response :success
+        end
       end
     end
   end
