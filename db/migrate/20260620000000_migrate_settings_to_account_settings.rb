@@ -9,37 +9,14 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
   # Each statement commits on its own on every database; a failed run leaves a partial copy that a re-run completes
   disable_ddl_transaction! if System::Database.postgres?
 
-  BATCH_SIZE = 10_000
+  BATCH_SIZE = 5_000
 
   def up
     # Timestamps are copied from the legacy row, so later changes to it can be detected; the fallback is for NULLs
     now = Time.current.utc.to_fs(:db)
-    min_id, max_id = select_rows("SELECT MIN(id), MAX(id) FROM settings").first
-    return unless min_id
-
-    # Pages over existing ids up to the bound captured above, so sparse ids do not produce empty batches
-    from = min_id.to_i
-    max_id = max_id.to_i
-    while from <= max_id
-      to = page_end(from, max_id)
-      batch = "s.id BETWEEN #{from} AND #{to}"
-
-      # Booleans: NULL → '0' (false), handled by CASE.
-      # Buyers only use the monthly billing settings, migrated only when they differ from the default.
-      boolean_settings.each do |col|
-        bool_value = "CASE WHEN s.#{col} = #{true_value} THEN '1' ELSE '0' END"
-        where = provider_condition
-        where = "(#{where} OR #{bool_value} <> '#{resolve_class(col).default_value ? 1 : 0}')" if col.in?(buyer_settings)
-        upsert_setting(col, bool_value, now, where: "#{batch} AND #{where}")
-      end
-
-      # Strings, texts, and switches: skip NULLs and empty strings.
-      (string_settings + text_settings + switch_settings).each do |col|
-        upsert_setting(col, "s.#{col}", now, where: "#{batch} AND #{provider_condition} AND #{non_empty_condition(col)}")
-      end
-
+    each_page do |batch|
+      safety_assured { execute copy_statement(batch, now) }
       sleep(0.1)
-      from = to + 1
     end
   end
 
@@ -55,6 +32,21 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
 
   private
 
+  # Yields the condition selecting each page of settings rows. Pages over existing ids up to the bound captured
+  # at the start, so sparse ids do not produce empty pages.
+  def each_page
+    min_id, max_id = select_rows("SELECT MIN(id), MAX(id) FROM settings").first
+    return unless min_id
+
+    from = min_id.to_i
+    max_id = max_id.to_i
+    while from <= max_id
+      to = page_end(from, max_id)
+      yield "s.id BETWEEN #{from} AND #{to}"
+      from = to + 1
+    end
+  end
+
   # Id of the BATCH_SIZE-th existing settings row from `from`, or `max_id` for the last page
   def page_end(from, max_id)
     settings = Arel::Table.new(:settings)
@@ -64,46 +56,93 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
     (connection.select_value(query) || max_id).to_i
   end
 
-  def upsert_setting(col, value_expr, now, where:)
-    type_name = resolve_sti_name(col)
-
-    conflict_clause = if System::Database.mysql?
-                        "ON DUPLICATE KEY UPDATE account_settings.updated_at = account_settings.updated_at"
-                      elsif System::Database.oracle?
-                        "AND NOT EXISTS (SELECT 1 FROM account_settings a WHERE a.account_id = s.account_id AND a.type = '#{type_name}')"
-                      else
-                        "ON CONFLICT (account_id, type) DO NOTHING"
-                      end
-
-    # Oracle has no id column default, ActiveRecord takes ids from the table's sequence
-    id_column, id_value = System::Database.oracle? ? ['id, ', "#{AccountSetting.sequence_name}.NEXTVAL, "] : []
-
-    safety_assured do
-      execute <<~SQL.squish
-        INSERT INTO account_settings (#{id_column}account_id, type, value, tenant_id, created_at, updated_at)
-        SELECT #{id_value}s.account_id, '#{type_name}', #{value_expr}, s.tenant_id,
-               COALESCE(s.created_at, TIMESTAMP '#{now}'), COALESCE(s.updated_at, TIMESTAMP '#{now}')
-        FROM settings s JOIN accounts a ON a.id = s.account_id WHERE #{where}
-        #{conflict_clause}
-      SQL
+  # One statement copying a page: each settings row is read once and joined with one (type, value) row per setting
+  # type, where the value is NULL when the type is not migrated for that settings row. Existing rows are kept.
+  def copy_statement(batch, now)
+    if System::Database.mysql?
+      mysql_statement(batch, now)
+    elsif System::Database.oracle?
+      oracle_statement(batch, now)
+    else
+      postgres_statement(batch, now)
     end
   end
 
-  def true_value
-    System::Database.oracle? ? '1' : 'TRUE'
+  def mysql_statement(batch, now)
+    values = copied_values(true_value: 'TRUE', present: ->(col) { "s.#{col} <> ''" })
+    rows = values.map { |type, value| "ROW('#{type}', #{value})" }.join(', ')
+
+    <<~SQL.squish
+      INSERT INTO account_settings (account_id, type, value, tenant_id, created_at, updated_at)
+      SELECT s.account_id, t.type, t.value, s.tenant_id,
+             COALESCE(s.created_at, TIMESTAMP '#{now}'), COALESCE(s.updated_at, TIMESTAMP '#{now}')
+      FROM settings s JOIN accounts a ON a.id = s.account_id
+      CROSS JOIN LATERAL (VALUES #{rows}) AS t (type, value)
+      WHERE #{batch} AND t.value IS NOT NULL
+      ON DUPLICATE KEY UPDATE account_settings.updated_at = account_settings.updated_at
+    SQL
   end
 
-  # Settings rows of providers and master; everything else is a buyer. Rows without an account are skipped by the join.
-  def provider_condition
-    "(a.provider = #{true_value} OR a.master = #{true_value})"
+  def postgres_statement(batch, now)
+    values = copied_values(true_value: 'TRUE', present: ->(col) { "s.#{col} <> ''" })
+    rows = values.map { |type, value| "('#{type}', #{value})" }.join(', ')
+
+    <<~SQL.squish
+      INSERT INTO account_settings (account_id, type, value, tenant_id, created_at, updated_at)
+      SELECT s.account_id, t.type, t.value, s.tenant_id,
+             COALESCE(s.created_at, TIMESTAMP '#{now}'), COALESCE(s.updated_at, TIMESTAMP '#{now}')
+      FROM settings s JOIN accounts a ON a.id = s.account_id
+      CROSS JOIN LATERAL (VALUES #{rows}) AS t (type, value)
+      WHERE #{batch} AND t.value IS NOT NULL
+      ON CONFLICT (account_id, type) DO NOTHING
+    SQL
   end
 
-  # Oracle stores '' as NULL in VARCHAR2 columns, so IS NOT NULL covers both there; an empty CLOB (the text columns) is not NULL.
-  def non_empty_condition(col)
-    if System::Database.oracle?
-      col.in?(text_settings) ? "s.#{col} IS NOT NULL AND DBMS_LOB.GETLENGTH(s.#{col}) > 0" : "s.#{col} IS NOT NULL"
-    else
-      "s.#{col} IS NOT NULL AND s.#{col} != ''"
+  # MERGE because NEXTVAL, the source of ids (there is no id column default), is not allowed in a SELECT with a
+  # UNION or a subquery. MERGE evaluates NEXTVAL for every source row, also matched ones, so a re-run leaves id gaps
+  # (harmless). Oracle stores '' as NULL in VARCHAR2 columns, but an empty CLOB (the text columns) is not
+  # NULL. UNION branches must share a type, hence TO_CLOB.
+  def oracle_statement(batch, now)
+    present = ->(col) { col.in?(text_settings) ? "DBMS_LOB.GETLENGTH(s.#{col}) > 0" : "s.#{col} IS NOT NULL" }
+    values = copied_values(true_value: '1', present: present)
+    rows = values.map { |type, value| "SELECT '#{type}' AS type, TO_CLOB(#{value}) AS value FROM dual" }.join(' UNION ALL ')
+
+    <<~SQL.squish
+      MERGE INTO account_settings e
+      USING (
+        SELECT s.account_id, t.type, t.value, s.tenant_id,
+               COALESCE(s.created_at, TIMESTAMP '#{now}') AS created_at,
+               COALESCE(s.updated_at, TIMESTAMP '#{now}') AS updated_at
+        FROM settings s JOIN accounts a ON a.id = s.account_id
+        CROSS JOIN LATERAL (#{rows}) t
+        WHERE #{batch} AND t.value IS NOT NULL
+      ) c
+      ON (e.account_id = c.account_id AND e.type = c.type)
+      WHEN NOT MATCHED THEN
+        INSERT (id, account_id, type, value, tenant_id, created_at, updated_at)
+        VALUES (#{AccountSetting.sequence_name}.NEXTVAL, c.account_id, c.type, c.value, c.tenant_id, c.created_at, c.updated_at)
+    SQL
+  end
+
+  # Value of each migrated setting type for a settings row `s` of account `a`, NULL when it is not migrated.
+  # `true_value` is the database's boolean literal, `present` the condition that a non-boolean column has a value.
+  def copied_values(true_value:, present:)
+    # Providers and master; everything else is a buyer. Rows without an account are skipped by the join.
+    provider = "(a.provider = #{true_value} OR a.master = #{true_value})"
+
+    all_columns.to_h do |col|
+      if col.in?(boolean_settings)
+        # NULL → '0' (false)
+        value = "CASE WHEN s.#{col} = #{true_value} THEN '1' ELSE '0' END"
+        # Buyers only use the monthly billing settings, migrated only when they differ from the default
+        default = resolve_class(col).default_value ? '1' : '0'
+        condition = col.in?(buyer_settings) ? "(#{provider} OR #{value} <> '#{default}')" : provider
+      else
+        # Strings, texts, and switches: skip NULLs and empty strings
+        value = "s.#{col}"
+        condition = "#{provider} AND #{present.call(col)}"
+      end
+      [resolve_sti_name(col), "CASE WHEN #{condition} THEN #{value} END"]
     end
   end
 

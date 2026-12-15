@@ -133,12 +133,12 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
     assert_equal [legacy.first.id, legacy.second.id, legacy.second.id + 10], TestSettingsModel.order(:id).ids
 
     inserts = 0
-    count_inserts = ->(*, payload) { inserts += 1 if payload[:sql].match?(/\AINSERT INTO account_settings/i) }
+    count_inserts = ->(*, payload) { inserts += 1 if payload[:sql].match?(/\A(INSERT|MERGE) INTO account_settings/i) }
     ActiveSupport::Notifications.subscribed(count_inserts, 'sql.active_record') do
       MigrateSettingsToAccountSettings.stub_const(:BATCH_SIZE, 2) { @migration.up }
     end
 
-    assert_equal 2 * @migration.send(:all_columns).size, inserts
+    assert_equal 2, inserts, 'one statement per page'
     providers.each do |provider|
       assert_equal "UA-#{provider.id}", provider.account_settings.reload.find_by(type: 'TrackerCode')&.value
     end
@@ -303,7 +303,7 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
     end
   end
 
-  test 'is idempotent and handles existing records via ON DUPLICATE KEY UPDATE' do
+  test 'is idempotent' do
     TestSettingsModel.create_legacy!(
       account: @provider,
       tracker_code: 'UA-ffffff',
@@ -315,6 +315,20 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
     assert_no_changes -> { @provider.account_settings.reload.order(:id).map(&:attributes) } do
       @migration.up
     end
+  end
+
+  test 'keeps an existing setting with a different value and copies the other settings' do
+    existing = AccountSetting::TrackerCode.create!(account: @provider, value: 'keep', tenant_id: @provider.tenant_id)
+    # A past time, as an overwrite would copy the legacy row's updated_at, which is now
+    existing.update_columns(updated_at: Time.utc(2021, 6, 7, 8, 9, 10))
+    TestSettingsModel.create_legacy!(account: @provider, tracker_code: 'UA-new', forum_enabled: true)
+
+    @migration.up
+
+    existing.reload
+    assert_equal 'keep', existing.value
+    assert_equal Time.utc(2021, 6, 7, 8, 9, 10), existing.updated_at
+    assert_equal true, @provider.account_settings.find_by(type: 'ForumEnabled')&.value
   end
 
   test 'down removes migrated settings but preserves other account_settings' do
