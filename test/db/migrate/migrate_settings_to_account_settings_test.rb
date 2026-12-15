@@ -125,6 +125,25 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
     end
   end
 
+  test 'pages over existing ids, not over the id span' do
+    providers = [@provider, *FactoryBot.create_list(:provider_account, 2)]
+    legacy = providers.map { TestSettingsModel.create_legacy!(account: _1, tracker_code: "UA-#{_1.id}") }
+    # An id gap: the old loop ran a batch for every 2 ids of the span, paging over existing ids needs 2 pages
+    legacy.last.update_columns(id: legacy.second.id + 10)
+    assert_equal [legacy.first.id, legacy.second.id, legacy.second.id + 10], TestSettingsModel.order(:id).ids
+
+    inserts = 0
+    count_inserts = ->(*, payload) { inserts += 1 if payload[:sql].match?(/\AINSERT INTO account_settings/i) }
+    ActiveSupport::Notifications.subscribed(count_inserts, 'sql.active_record') do
+      MigrateSettingsToAccountSettings.stub_const(:BATCH_SIZE, 2) { @migration.up }
+    end
+
+    assert_equal 2 * @migration.send(:all_columns).size, inserts
+    providers.each do |provider|
+      assert_equal "UA-#{provider.id}", provider.account_settings.reload.find_by(type: 'TrackerCode')&.value
+    end
+  end
+
   test 'migrates all 41 legacy setting columns' do
     all_settings = {
       # Intentionally not migrated (dead columns):

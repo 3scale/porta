@@ -17,8 +17,12 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
     min_id, max_id = select_rows("SELECT MIN(id), MAX(id) FROM settings").first
     return unless min_id
 
-    (min_id.to_i..max_id.to_i).step(BATCH_SIZE) do |from|
-      batch = "s.id BETWEEN #{from} AND #{from + BATCH_SIZE - 1}"
+    # Pages over existing ids up to the bound captured above, so sparse ids do not produce empty batches
+    from = min_id.to_i
+    max_id = max_id.to_i
+    while from <= max_id
+      to = page_end(from, max_id)
+      batch = "s.id BETWEEN #{from} AND #{to}"
 
       # Booleans: NULL → '0' (false), handled by CASE.
       # Buyers only use the monthly billing settings, migrated only when they differ from the default.
@@ -35,6 +39,7 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
       end
 
       sleep(0.1)
+      from = to + 1
     end
   end
 
@@ -49,6 +54,15 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
   end
 
   private
+
+  # Id of the BATCH_SIZE-th existing settings row from `from`, or `max_id` for the last page
+  def page_end(from, max_id)
+    settings = Arel::Table.new(:settings)
+    query = settings.project(settings[:id]).where(settings[:id].between(from..max_id))
+                    .order(settings[:id].asc).skip(BATCH_SIZE - 1).take(1)
+    # Called on the connection: Migration#method_missing would turn the Arel query into a string, silently returning nil on MySQL
+    (connection.select_value(query) || max_id).to_i
+  end
 
   def upsert_setting(col, value_expr, now, where:)
     type_name = resolve_sti_name(col)
