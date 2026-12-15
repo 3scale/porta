@@ -39,8 +39,11 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
   end
 
   def down
-    # We only remove the rows that were migrated from the settings table; any rows
-    # created directly via the new system (e.g. http_headers) are left untouched.
+    # Deletes every row of the migrated setting types for all accounts, including values written after cutover
+    # and rows of accounts that have no legacy settings row: those changes are lost. The old code reads the
+    # stale `settings` table and lazily creates default rows (switches denied, a new sso_key for providers) for
+    # accounts created after cutover. Header rows (HTTP/CSP/Permissions-Policy, types that predate this migration)
+    # are kept. Since `up` skips existing rows, deleting lets a re-run copy the legacy table cleanly.
     migrated_types = all_columns.map { |col| resolve_sti_name(col) }
     AccountSetting.where(type: migrated_types).delete_all
   end
