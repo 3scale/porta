@@ -32,6 +32,10 @@ class ThreeScale::RepresenterWrapper
 
   attr_reader :record
 
+  # Delegation is tricky, we call `delegate_missing_to` below, so all methods not defined in this wrapper will
+  # be delegated to the record. But those methods already existing on the wrapper are not delegated. For instance,
+  # some remarkable methods like `as_json`, `is_a?`, and `==` resolve on the wrapper itself. Call them directly on `record`
+  # when you need the underlying model's serialization, type, or equality behavior. Like `wrapper.record.as_json`
   delegate :to_param, to: :record
   delegate_missing_to :record
 
