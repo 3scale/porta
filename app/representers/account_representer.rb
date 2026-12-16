@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class AccountRepresenter < ThreeScale::RepresenterWrapper
-  wraps_representer(Module.new do
+  module Definition
     include ThreeScale::JSONRepresenter
     include FieldsRepresenter
     include ExtraFieldsRepresenter
@@ -70,5 +70,7 @@ class AccountRepresenter < ThreeScale::RepresenterWrapper
     end
 
     delegate :monthly_charging_enabled, :monthly_billing_enabled, to: :settings, allow_nil: true
-  end)
+  end
+
+  wraps_representer Definition
 end
