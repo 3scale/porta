@@ -706,7 +706,7 @@ en:
 
       keys:
         destroy:
-          limit_error: Application key could not be delete, at least one required.
+          limit_error: Application key could not be deleted, at least one required.
         edit_redirect_url:
           redirect_url: Redirect URL
           submit: Save

@@ -294,7 +294,7 @@ class Provider::Admin::KeysControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_template 'error'
-    assert_equal 'Application key could not be delete, at least one required.', flash[:danger]
+    assert_equal 'Application key could not be deleted, at least one required.', flash[:danger]
     assert_equal 1, @application.reload.application_keys.count
   end
 
