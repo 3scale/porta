@@ -85,7 +85,7 @@ module PatternflyComponentsHelper # rubocop:disable Metrics/ModuleLength
     form_options = options.extract!(:method, :remote)
     options[:class] = "pf-c-button #{options[:class]}".strip
 
-    form_tag(url, method: :post, **form_options) do
+    form_tag(url, method: :post, class: 'pf-c-form', **form_options) do
       tag.button(type: :submit, **options, &)
     end
   end
