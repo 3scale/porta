@@ -21,6 +21,18 @@ class Account::CreditCardTest < ActiveSupport::TestCase
     assert_nil account.association(:payment_detail).target
   end
 
+  test 'checking a stored card uses preloaded payment details without querying' do
+    account = FactoryBot.create(:simple_account)
+    detail = FactoryBot.create(:payment_detail, account: account, credit_card_auth_code: 'stored-auth-code')
+    account.reload
+    ActiveRecord::Associations::Preloader.new(records: [account], associations: :payment_detail).call
+
+    queries = capture_sql_queries { assert account.credit_card_stored? }
+
+    assert_empty queries
+    assert_equal detail, account.association(:payment_detail).target
+  end
+
   test 'checking a stored card still migrates legacy account payment attributes' do
     account = FactoryBot.create(:simple_account)
     PaymentDetail.where(account_id: account.id).delete_all
