@@ -32,7 +32,7 @@ module Account::PaymentDetails
 
   private
 
-  def payment_details_available?
+  def payment_detail_data_present?
     return true if association(:payment_detail).reader.present?
 
     # Preserve the existing migration path for payment data in account columns.
