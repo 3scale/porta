@@ -84,6 +84,19 @@ describe ThreeScale::XML::Builder do
       builder.to_xml
   end
 
+  it "writes tags without caching their names as Builder methods" do
+    Builder::XmlBase.stubs(:cache_method_calls).returns(true)
+    markup_class = builder.instance_eval do
+      class << @builder
+        self
+      end
+    end
+
+    builder.dynamic_tag
+
+    assert_empty markup_class.instance_methods(false).grep(:dynamic_tag)
+  end
+
   describe "xml object" do
     let(:xml) { builder.to_xml }
     let(:builder) do
