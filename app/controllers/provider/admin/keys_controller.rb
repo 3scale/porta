@@ -57,21 +57,15 @@ class Provider::Admin::KeysController < Provider::Admin::BaseController
   end
 
   def regenerate
-    if @cinstance.application_keys.regenerate(params[:id])
-      respond_to(:js)
-    else
-      flash.now[:danger] = t('.error')
-      render 'error'
-    end
+    @cinstance.application_keys.regenerate(params[:id])
+
+    respond_to(:js)
   end
 
   def change_user_key
-    if @cinstance.change_user_key!
-      respond_to(:js)
-    else
-      flash.now[:danger] = t('.error')
-      render 'error'
-    end
+    @cinstance.change_user_key!
+
+    respond_to(:js)
   end
 
   private

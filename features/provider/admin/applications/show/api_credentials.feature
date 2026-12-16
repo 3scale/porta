@@ -52,12 +52,6 @@ Feature: Application API credentials
       Then should see "Generate a random user key" within the API Credentials card
       And they should not be able to see the key "key-123"
 
-    Scenario: Regenerating the user key fails
-      Given the application will return an error when changing its user key
-      When they press "Generate a random user key" within the API Credentials card
-      And confirm the dialog
-      Then they should see a toast alert with text "User key could not be updated"
-
   Rule: Backend v2
     Background:
       Given the product uses backend v2

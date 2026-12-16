@@ -57,10 +57,6 @@ Given "the application will return an error when changing its plan" do
   Cinstance.any_instance.stubs(:change_plan).returns(false).once
 end
 
-Given "the application will return an error when changing its user key" do
-  Cinstance.any_instance.stubs(:change_user_key!).returns(false).once
-end
-
 Given "{application} is suspended" do |application|
   application.suspend! unless application.suspended?
 end

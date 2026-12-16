@@ -262,20 +262,6 @@ class Provider::Admin::KeysControllerTest < ActionDispatch::IntegrationTest
     assert_not_equal old_secret, oauth_app.reload.keys.first
   end
 
-  test 'regenerate renders the error template and keeps the old secret when it fails' do
-    login! @admin.account, user: @admin
-    oauth_app = create_oauth_application
-    secret = oauth_app.keys.first
-    Cinstance.any_instance.stubs(:application_keys).returns(stub(regenerate: false, pluck_values: [secret]))
-
-    put regenerate_provider_admin_application_key_path(oauth_app, secret, format: :js)
-
-    assert_response :success
-    assert_template 'error'
-    assert_equal 'The secret could not be regerated', flash[:danger]
-    assert_equal secret, oauth_app.reload.keys.first
-  end
-
   test 'destroy removes the key and refreshes the widget' do
     login! @admin.account, user: @admin
 

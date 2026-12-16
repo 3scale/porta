@@ -705,15 +705,11 @@ en:
           success: Security settings updated
 
       keys:
-        change_user_key:
-          error: User key could not be updated
         destroy:
           limit_error: Application key could not be delete, at least one required.
         edit_redirect_url:
           redirect_url: Redirect URL
           submit: Save
-        regenerate:
-          error: The secret could not be regerated
         widget:
           add_custom_key: Add custom key
           add_random_key: Add random key
