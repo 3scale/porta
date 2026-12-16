@@ -119,11 +119,8 @@ resource "Account" do
   # * have hypermedia links in the json api
   # * act as decorator for the model
 
-  # for testing json/xml output:
-  #
-  # these actions are for testing json/xml output
-  # json(:resource) means that the subject of the context will be:
-  # resource.extend(representer).to_json
+  # The subject is the parsed 'account' entry from
+  # AccountRepresenter.format(:json).prepare(resource).to_json.
   json(:resource) do
     let(:root) { 'account' }
 
