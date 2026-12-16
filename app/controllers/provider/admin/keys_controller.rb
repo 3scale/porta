@@ -2,8 +2,8 @@
 
 class Provider::Admin::KeysController < Provider::Admin::BaseController
 
-  before_action :find_cinstance
   before_action :authorize_partners
+  before_action :find_cinstance
   around_action :with_password_confirmation!
 
   layout false
@@ -81,6 +81,8 @@ class Provider::Admin::KeysController < Provider::Admin::BaseController
   end
 
   def find_cinstance
-    @cinstance = current_account.provided_cinstances.find(params[:application_id])
+    @cinstance = current_user.accessible_cinstances
+                             .not_bought_by(current_account)
+                             .find(params[:application_id])
   end
 end

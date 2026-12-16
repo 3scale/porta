@@ -127,6 +127,31 @@ class Provider::Admin::KeysControllerTest < ActionDispatch::IntegrationTest
     assert_only_qualified_members_have_access(verb, path, format)
   end
 
+  test 'GET edit is not_found for a member restricted to a different service' do
+    other_service = FactoryBot.create(:service, account: @application.service.account)
+    member = FactoryBot.create(:member, account: @application.service.account,
+                                        admin_sections: ['partners'],
+                                        member_permission_service_ids: [other_service.id])
+    member.activate!
+    login! member.account, user: member
+
+    get edit_provider_admin_application_key_path(application_id: @application.id, id: @key.id)
+
+    assert_response :not_found
+  end
+
+  test 'GET edit succeeds for a member restricted to the application own service' do
+    member = FactoryBot.create(:member, account: @application.service.account,
+                                        admin_sections: ['partners'],
+                                        member_permission_service_ids: [@application.service.id])
+    member.activate!
+    login! member.account, user: member
+
+    get edit_provider_admin_application_key_path(application_id: @application.id, id: @key.id)
+
+    assert_response :success
+  end
+
   test 'show edit form for updating user_key with a dot' do
     login! @admin.account, user: @admin
     @application.user_key = 'abc.123'
