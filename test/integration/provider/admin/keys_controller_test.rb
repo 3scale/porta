@@ -152,6 +152,18 @@ class Provider::Admin::KeysControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test 'PATCH update saves the new user_key even when the application has a pre-existing invalid redirect_url' do
+    login! @admin.account, user: @admin
+    @application.update_column(:redirect_url, '/pre-existing-wrong-value')
+
+    patch provider_admin_application_key_path(application_id: @application.id, id: @key.id, 'cinstance[user_key]': 'new-valid-key'),
+          params: { format: :js }
+
+    assert_response :success
+    assert_template partial: 'provider/admin/keys/_refresh_widget'
+    assert_equal 'new-valid-key', @application.reload.user_key
+  end
+
   test 'show edit form for updating user_key with a dot' do
     login! @admin.account, user: @admin
     @application.user_key = 'abc.123'

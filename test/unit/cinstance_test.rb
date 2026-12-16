@@ -382,6 +382,25 @@ class CinstanceTest < ActiveSupport::TestCase
     assert_includes cinstance.errors[:redirect_url], 'Invalid URL format'
   end
 
+  test 'an existing record with an already-invalid redirect_url can still be saved otherwise' do
+    cinstance = FactoryBot.create(:cinstance)
+    cinstance.update_column(:redirect_url, '/invalid-value')
+
+    cinstance.name = 'Renamed'
+
+    assert cinstance.valid?
+  end
+
+  test 'updating an existing record to a new invalid redirect_url is still rejected' do
+    cinstance = FactoryBot.create(:cinstance)
+    cinstance.update_column(:redirect_url, '/invalid-value')
+
+    cinstance.redirect_url = '/still-invalid'
+
+    assert cinstance.invalid?
+    assert_includes cinstance.errors[:redirect_url], 'Invalid URL format'
+  end
+
   test '#display_name returns #name if present' do
     cinstance = Cinstance.new(name: 'Cool stuff')
 
