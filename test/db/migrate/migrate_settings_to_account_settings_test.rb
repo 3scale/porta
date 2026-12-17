@@ -29,6 +29,83 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
     end
   end
 
+  ALL_SETTINGS = {
+    # Intentionally not migrated (dead columns):
+    # heroku_id: 'heroku-id',
+    # heroku_name: 'heroku-name',
+
+    # Intentionally not migrated (unused settings, see PR #4375):
+    # app_gallery_enabled: false,
+    # documentation_enabled: true,
+    # documentation_public: true,
+    # strong_passwords_enabled: true,
+    # can_create_service: true,
+    # setup_fee_enabled: true,
+    # bg_colour: '#112233',
+    # link_colour: '#445566',
+    # text_colour: '#778899',
+    # menu_bg_colour: '#aabbcc',
+    # menu_link_colour: '#ddeeff',
+    # content_bg_colour: '#001122',
+    # plans_tab_bg_colour: '#334455',
+    # plans_bg_colour: '#667788',
+    # content_border_colour: '#99aabb',
+    # link_label: 'Docs',
+    # link_url: 'https://example.com/docs',
+    # token_api: 'token_api_val',
+    # cms_token: 'cms_token_val',
+    # janrain_api_key: 'janrain_key_val',
+    # janrain_relying_party: 'janrain_rp_val',
+    # product: 'connect',
+    # welcome_text: 'Welcome developer!',
+
+    # Booleans
+    forum_enabled: true,
+    anonymous_posts_enabled: true,
+    signups_enabled: false,
+    useraccountarea_enabled: false,
+    forum_public: false,
+    hide_service: true,
+    monthly_charging_enabled: false,
+    monthly_billing_enabled: true,
+    public_search: true,
+    account_plans_ui_visible: true,
+    service_plans_ui_visible: true,
+    cms_escape_draft_html: false,
+    cms_escape_published_html: false,
+    enforce_sso: true,
+    # Strings
+    favicon: 'https://example.com/favicon.ico',
+    cc_terms_path: '/legal/terms',
+    cc_privacy_path: '/legal/privacy',
+    cc_refunds_path: '/legal/refunds',
+    change_account_plan_permission: 'request',
+    change_service_plan_permission: 'direct',
+    authentication_strategy: 'cas',
+    cas_server_url: 'https://cas.example.com',
+    sso_key: 'sso_key_val',
+    sso_login_url: 'https://sso.example.com/login',
+    spam_protection_level: 'captcha',
+    admin_bot_protection_level: 'none',
+    tracker_code: 'UA-123456-7',
+    # Texts
+    refund_policy: 'Full refund within 30 days',
+    privacy_policy: 'We protect your data',
+    # Switches
+    account_plans_switch: 'visible',
+    service_plans_switch: 'hidden',
+    finance_switch: 'visible',
+    require_cc_on_signup_switch: 'denied',
+    multiple_services_switch: 'visible',
+    multiple_applications_switch: 'visible',
+    multiple_users_switch: 'hidden',
+    skip_email_engagement_footer_switch: 'visible',
+    groups_switch: 'denied',
+    branding_switch: 'visible',
+    web_hooks_switch: 'visible',
+    iam_tools_switch: 'denied'
+  }.freeze
+
   def setup
     @provider = FactoryBot.create(:provider_account)
     @provider.account_settings.delete_all
@@ -145,92 +222,15 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
   end
 
   test 'migrates all 41 legacy setting columns' do
-    all_settings = {
-      # Intentionally not migrated (dead columns):
-      # heroku_id: 'heroku-id',
-      # heroku_name: 'heroku-name',
-
-      # Intentionally not migrated (unused settings, see PR #4375):
-      # app_gallery_enabled: false,
-      # documentation_enabled: true,
-      # documentation_public: true,
-      # strong_passwords_enabled: true,
-      # can_create_service: true,
-      # setup_fee_enabled: true,
-      # bg_colour: '#112233',
-      # link_colour: '#445566',
-      # text_colour: '#778899',
-      # menu_bg_colour: '#aabbcc',
-      # menu_link_colour: '#ddeeff',
-      # content_bg_colour: '#001122',
-      # plans_tab_bg_colour: '#334455',
-      # plans_bg_colour: '#667788',
-      # content_border_colour: '#99aabb',
-      # link_label: 'Docs',
-      # link_url: 'https://example.com/docs',
-      # token_api: 'token_api_val',
-      # cms_token: 'cms_token_val',
-      # janrain_api_key: 'janrain_key_val',
-      # janrain_relying_party: 'janrain_rp_val',
-      # product: 'connect',
-      # welcome_text: 'Welcome developer!',
-
-      # Booleans
-      forum_enabled: true,
-      anonymous_posts_enabled: true,
-      signups_enabled: false,
-      useraccountarea_enabled: false,
-      forum_public: false,
-      hide_service: true,
-      monthly_charging_enabled: false,
-      monthly_billing_enabled: true,
-      public_search: true,
-      account_plans_ui_visible: true,
-      service_plans_ui_visible: true,
-      cms_escape_draft_html: false,
-      cms_escape_published_html: false,
-      enforce_sso: true,
-      # Strings
-      favicon: 'https://example.com/favicon.ico',
-      cc_terms_path: '/legal/terms',
-      cc_privacy_path: '/legal/privacy',
-      cc_refunds_path: '/legal/refunds',
-      change_account_plan_permission: 'request',
-      change_service_plan_permission: 'direct',
-      authentication_strategy: 'cas',
-      cas_server_url: 'https://cas.example.com',
-      sso_key: 'sso_key_val',
-      sso_login_url: 'https://sso.example.com/login',
-      spam_protection_level: 'captcha',
-      admin_bot_protection_level: 'captcha',
-      tracker_code: 'UA-123456-7',
-      # Texts
-      refund_policy: 'Full refund within 30 days',
-      privacy_policy: 'We protect your data',
-      # Switches
-      account_plans_switch: 'visible',
-      service_plans_switch: 'hidden',
-      finance_switch: 'visible',
-      require_cc_on_signup_switch: 'denied',
-      multiple_services_switch: 'visible',
-      multiple_applications_switch: 'visible',
-      multiple_users_switch: 'hidden',
-      skip_email_engagement_footer_switch: 'visible',
-      groups_switch: 'denied',
-      branding_switch: 'visible',
-      web_hooks_switch: 'visible',
-      iam_tools_switch: 'denied'
-    }
-
-    TestSettingsModel.create_legacy!(account: @provider, **all_settings)
+    TestSettingsModel.create_legacy!(account: @provider, **ALL_SETTINGS)
 
     @migration.up
 
     records = @provider.account_settings.reload.index_by { _1.class.setting_name.to_sym }
 
-    assert_equal all_settings.size, records.size
+    assert_equal ALL_SETTINGS.size, records.size
 
-    all_settings.each do |field, expected|
+    ALL_SETTINGS.each do |field, expected|
       record = records.fetch(field) { flunk "missing AccountSetting for #{field}" }
       expected_str = case expected
                      when true then '1'
@@ -253,21 +253,29 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
       refund_policy: 'Buyer refund policy'
     )
 
+    billing_disabled_buyer = FactoryBot.create(:buyer_account)
+    assert_empty billing_disabled_buyer.account_settings
+    TestSettingsModel.create_legacy!(account: billing_disabled_buyer, monthly_billing_enabled: false, monthly_charging_enabled: true)
+
     @migration.up
 
     records = buyer.account_settings.reload
     assert_equal [AccountSetting::MonthlyChargingEnabled], records.map(&:class)
     assert_equal false, records.first.value, 'NULL boolean should be migrated as false'
+    assert_equal([[AccountSetting::MonthlyBillingEnabled, false]],
+                 billing_disabled_buyer.account_settings.reload.map { [_1.class, _1.value] })
   end
 
   test 'skips legacy rows without an account' do
     missing_id = Account.maximum(:id) + 1
     TestSettingsModel.create!(account_id: missing_id, monthly_billing_enabled: false, tracker_code: 'UA-orphan',
                               **TestSettingsModel::DEFAULT_NOT_NULL_SETTINGS)
+    TestSettingsModel.create_legacy!(account: @provider, tracker_code: 'UA-kept')
 
     @migration.up
 
     assert_not AccountSetting.exists?(account_id: missing_id)
+    assert_equal 'UA-kept', @provider.account_settings.find_by(type: 'TrackerCode')&.value
   end
 
   test 'migrates all settings of master, which is not flagged as provider' do
@@ -332,11 +340,7 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
   end
 
   test 'down removes migrated settings but preserves other account_settings' do
-    TestSettingsModel.create_legacy!(
-      account: @provider,
-      tracker_code: 'UA-abcdef',
-      forum_enabled: true
-    )
+    TestSettingsModel.create_legacy!(account: @provider, **ALL_SETTINGS)
     @migration.up
 
     custom_setting = AccountSetting::CspHeaderAdmin.create!(
@@ -345,15 +349,11 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
       tenant_id: @provider.tenant_id
     )
 
-    assert @provider.account_settings.reload.exists?(type: 'TrackerCode')
-    assert @provider.account_settings.exists?(type: 'ForumEnabled')
-    assert @provider.account_settings.exists?(id: custom_setting.id)
+    assert_equal ALL_SETTINGS.size + 1, @provider.account_settings.reload.count
 
     @migration.down
 
-    assert_not @provider.account_settings.reload.exists?(type: 'TrackerCode')
-    assert_not @provider.account_settings.exists?(type: 'ForumEnabled')
-    assert @provider.account_settings.exists?(id: custom_setting.id),
-           'down must preserve non-migrated account_settings records'
+    assert_equal [custom_setting.id], @provider.account_settings.reload.ids,
+                 'down must remove every migrated type and preserve non-migrated account_settings records'
   end
 end
