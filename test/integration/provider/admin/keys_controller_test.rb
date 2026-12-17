@@ -164,6 +164,27 @@ class Provider::Admin::KeysControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'new-valid-key', @application.reload.user_key
   end
 
+  test 'GET any action asks master admin for sudo password' do
+    provider = FactoryBot.create(:provider_account)
+    login! master_account
+
+    get new_provider_admin_application_key_path(application_id: provider.bought_cinstance.id)
+
+    assert_response :success
+    assert_template 'provider/admin/sudo/show'
+  end
+
+  test 'any JS action asks master admin for sudo password' do
+    provider = FactoryBot.create(:provider_account)
+    login! master_account
+
+    put provider_admin_application_change_user_key_path(application_id: provider.bought_cinstance.id),
+        params: { format: :js }
+
+    assert_response :success
+    assert_template 'provider/admin/sudo/ask'
+  end
+
   test 'show edit form for updating user_key with a dot' do
     login! @admin.account, user: @admin
     @application.user_key = 'abc.123'
