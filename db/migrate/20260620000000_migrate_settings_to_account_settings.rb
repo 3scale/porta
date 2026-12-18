@@ -32,28 +32,26 @@ class MigrateSettingsToAccountSettings < ActiveRecord::Migration[7.2]
 
   private
 
-  # Yields the condition selecting each page of settings rows. Pages over existing ids up to the bound captured
-  # at the start, so sparse ids do not produce empty pages.
+  # Yields the condition selecting each page of settings rows. Pages over existing ids, so sparse ids do not produce
+  # empty pages. There is no upper bound: the last page is open-ended, so rows appended while running are copied too.
+  # It stops after the first page with fewer than BATCH_SIZE rows: a concurrent writer would have to add BATCH_SIZE
+  # legacy rows during every page to keep it going.
   def each_page
-    min_id, max_id = select_rows("SELECT MIN(id), MAX(id) FROM settings").first
-    return unless min_id
-
-    from = min_id.to_i
-    max_id = max_id.to_i
-    while from <= max_id
-      to = page_end(from, max_id)
+    from = 0
+    while (to = page_end(from))
       yield "s.id BETWEEN #{from} AND #{to}"
       from = to + 1
     end
+    yield "s.id >= #{from}"
   end
 
-  # Id of the BATCH_SIZE-th existing settings row from `from`, or `max_id` for the last page
-  def page_end(from, max_id)
+  # Id of the BATCH_SIZE-th existing settings row from `from`, nil when fewer rows are left
+  def page_end(from)
     settings = Arel::Table.new(:settings)
-    query = settings.project(settings[:id]).where(settings[:id].between(from..max_id))
+    query = settings.project(settings[:id]).where(settings[:id].gteq(from))
                     .order(settings[:id].asc).skip(BATCH_SIZE - 1).take(1)
     # Called on the connection: Migration#method_missing would turn the Arel query into a string, silently returning nil on MySQL
-    (connection.select_value(query) || max_id).to_i
+    connection.select_value(query)&.to_i
   end
 
   # One statement copying a page: each settings row is read once and joined with one (type, value) row per setting

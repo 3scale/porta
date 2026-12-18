@@ -221,6 +221,20 @@ class MigrateSettingsToAccountSettingsTest < ActiveSupport::TestCase
     end
   end
 
+  test 'copies rows appended while paging' do
+    # A full first page, so the late row is appended before the open-ended last page
+    TestSettingsModel.create_legacy!(account: @provider, tracker_code: 'UA-first')
+    provider2 = FactoryBot.create(:provider_account)
+    late = nil
+    append_late_row = ->(_) { late ||= TestSettingsModel.create_legacy!(account: provider2, tracker_code: 'UA-late') }
+
+    @migration.stub(:sleep, append_late_row) do
+      MigrateSettingsToAccountSettings.stub_const(:BATCH_SIZE, 1) { @migration.up }
+    end
+
+    assert_equal 'UA-late', provider2.account_settings.find_by(type: 'TrackerCode')&.value
+  end
+
   test 'migrates all 41 legacy setting columns' do
     TestSettingsModel.create_legacy!(account: @provider, **ALL_SETTINGS)
 
