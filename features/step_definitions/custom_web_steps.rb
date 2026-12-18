@@ -101,7 +101,9 @@ Then "(I )(they ){should} see field {string}" do |visible, field|
 end
 
 Then "I/they should see the fields in order:" do |table|
-  page.html.should match /#{table.rows.map(&:first).map(&:downcase).join(".*")}/mi
+  fields = table.rows.map(&:first)
+  expect(page).to have_text(fields.last)
+  page.html.should match /#{fields.map(&:downcase).join('.*')}/mi
 end
 
 # DEPRECATED: replace with field {string} has inline error {string}
