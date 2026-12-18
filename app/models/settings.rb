@@ -181,12 +181,6 @@ class Settings
     self.class.type_for_attribute(name)
   end
 
-  # ETag source for the API conditional GET; changes when a stored setting is created, updated or deleted
-  def cache_key_with_version
-    stored = account.account_settings.select(&:persisted?)
-    "settings/#{account.id}-#{stored.size}-#{stored.map(&:updated_at).max&.utc&.to_fs(:usec)}"
-  end
-
   # --- Business logic ---
 
   def has_privacy_policy?

@@ -34,6 +34,7 @@ class Admin::Api::SettingsControllerTest < ActionDispatch::IntegrationTest
 
   test 'show returns 304 for unchanged settings and the new values after a change' do
     get admin_api_settings_path(access_token: token, format: :json)
+    assert_equal false, response.parsed_body.dig('settings', 'account_approval_required')
     etag = response.headers['ETag']
 
     get admin_api_settings_path(access_token: token, format: :json), headers: { 'If-None-Match' => etag }
@@ -50,6 +51,13 @@ class Admin::Api::SettingsControllerTest < ActionDispatch::IntegrationTest
     get admin_api_settings_path(access_token: token, format: :json), headers: { 'If-None-Match' => etag }
     assert_response :success
     assert_not response.parsed_body.dig('settings', 'public_search')
+    etag = response.headers['ETag']
+
+    put admin_api_settings_path(format: :json), params: { access_token: token, account_approval_required: true }
+    assert_response :success
+    get admin_api_settings_path(access_token: token, format: :json), headers: { 'If-None-Match' => etag }
+    assert_response :success
+    assert response.parsed_body.dig('settings', 'account_approval_required')
   end
 
   test 'update' do
