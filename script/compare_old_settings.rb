@@ -49,6 +49,8 @@ matches = 0
 
   new_val = if SWITCHES.include?(col)
               facade.public_send(col.to_s.delete_suffix("_switch"))&.value
+            elsif col == :sso_key && !facade.value_set?(:sso_key)
+              nil # Settings#sso_key would generate and save a missing key
             else
               facade.public_send(col)
             end
