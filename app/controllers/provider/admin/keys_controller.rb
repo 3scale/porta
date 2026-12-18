@@ -1,15 +1,25 @@
+# frozen_string_literal: true
+
 class Provider::Admin::KeysController < Provider::Admin::BaseController
 
-  before_action :find_cinstance
   before_action :authorize_partners
+  before_action :find_cinstance
   around_action :with_password_confirmation!
 
   layout false
 
-  def new
-  end
+  def new; end
 
-  def edit
+  def edit; end
+
+  def edit_redirect_url; end
+
+  def update_redirect_url
+    redirect_url = params[:cinstance][:redirect_url]
+
+    @error = @cinstance.errors.full_messages.to_sentence unless @cinstance.update(redirect_url:)
+
+    respond_to(:js)
   end
 
   def update
@@ -17,8 +27,7 @@ class Provider::Admin::KeysController < Provider::Admin::BaseController
     if user_key.blank?
       @cinstance.errors.add(:user_key, :blank)
     else
-      @cinstance.user_key = user_key
-      flash.now[:success] = t('.success') if @cinstance.save
+      @cinstance.update(user_key:)
     end
 
     if (error = @cinstance.errors.full_messages_for(:user_key).presence&.to_sentence)
@@ -31,11 +40,6 @@ class Provider::Admin::KeysController < Provider::Admin::BaseController
   def create
     @key = @cinstance.application_keys.add(params[:key])
 
-    if @key.persisted?
-      @keys = @cinstance.application_keys.pluck_values
-      flash.now[:success] = t('.success')
-    end
-
     if (error = @key.errors.full_messages_for(:value).presence&.to_sentence)
       @error = "#{error}. #{t('formtastic.hints.cinstance.key')}"
     end
@@ -44,22 +48,22 @@ class Provider::Admin::KeysController < Provider::Admin::BaseController
   end
 
   def destroy
-    @key = params[:id]
-    @remove = @cinstance.application_keys.remove(@key)
-
-    if @remove
-      flash.now[:success] = t('.success')
+    if @cinstance.application_keys.remove(params[:id])
+      respond_to(:js)
     else
-      flash.now[:danger] = t('.error')
+      flash.now[:danger] = t('.limit_error')
+      render 'error'
     end
+  end
+
+  def regenerate
+    @cinstance.application_keys.regenerate(params[:id])
 
     respond_to(:js)
   end
 
-  def regenerate
-    @key = params[:id]
-
-    @new_key = @cinstance.application_keys.regenerate(@key).value
+  def change_user_key
+    @cinstance.change_user_key!
 
     respond_to(:js)
   end
@@ -71,6 +75,8 @@ class Provider::Admin::KeysController < Provider::Admin::BaseController
   end
 
   def find_cinstance
-    @cinstance = current_account.provided_cinstances.find(params[:application_id])
+    @cinstance = current_user.accessible_cinstances
+                             .not_bought_by(current_account)
+                             .find(params[:application_id])
   end
 end

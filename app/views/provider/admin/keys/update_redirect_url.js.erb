@@ -1,0 +1,17 @@
+<% if @error.nil? %>
+  colorbox.close();
+  <%= render 'provider/admin/keys/refresh_widget' %>
+<% else %>
+  (function () {
+    const input = document.getElementById('cinstance_redirect_url');
+    const control = input.closest('.pf-c-form__group-control');
+
+    <%# HACK: Remove whole helperText, since replacing only text also removes the icon. %>
+    control.querySelector('.pf-c-form__helper-text')?.remove();
+    control.insertAdjacentHTML('beforeend', '<%= j render "shared/pf_error_helper_text", error: @error %>');
+
+    input.setAttribute('aria-invalid', 'true');
+
+    colorbox.resize();
+  })();
+<% end %>

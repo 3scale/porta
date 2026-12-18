@@ -8,7 +8,7 @@
                                     html: { class: 'pf-c-form pf-m-limit-width' } do |form| %>
     <%= form.input :user_key, as: :patternfly_input,
                               required: true,
-                              input_html: { size: 100, value: nil, required: true, autocomplete: 'off' } %>
+                              input_html: { value: nil, required: true, autocomplete: 'off' } %>
 
     <%= form.actions do %>
       <button class="pf-c-button pf-m-primary" type="submit" data-disable-with="Saving...">Save</button>

@@ -84,13 +84,19 @@ class FrontendController < ApplicationController
   end
 
   def sudo
-    return_path = request.xhr? ? request.fullpath : request.headers.fetch('Referer') { request.fullpath }
+    # HEAD is routed like GET, but request.get? returns false for it
+    return_path = if request.get? || request.head?
+                    request.fullpath
+                  else
+                    request.headers.fetch('Referer') { request.fullpath }
+                  end
     Sudo.new(return_path: return_path, user_session: user_session, xhr: request.xhr?)
   end
 
   def ask_for_secure_session!
     respond_to do |format|
       format.html { render 'provider/admin/sudo/show' }
+      format.js { render 'provider/admin/sudo/ask' }
     end
   end
 

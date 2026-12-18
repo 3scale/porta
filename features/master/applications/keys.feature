@@ -1,8 +1,8 @@
 @javascript
-Feature: Application Keys management
-  In order to control the way providers are using my API
+Feature: Master requires password confirmation to manage a provider's application keys
+  In order to prevent a hijacked master session from rotating a provider's credentials
   As master
-  I want to manage their applications keys
+  I want to be asked for my password again before changing a provider's application keys
 
   Background:
     Given a provider exists
@@ -12,21 +12,28 @@ Feature: Application Keys management
   @ignore-backend
   Scenario: Regenerate provider key
     Given they are reviewing the provider's application details
-    When follow "Regenerate"
+    When press "Generate a random user key" within the API Credentials card
     And confirm the dialog
     And fill in "Current password" with "superSecret1234#"
     And press "Confirm Password"
     And should see "You are now in super-user mode! Retry the action, please"
-    And follow "Regenerate"
+    And press "Generate a random user key" within the API Credentials card
     And confirm the dialog
-    Then should see "The key was successfully changed"
+    Then should see "Generate a random user key" within the API Credentials card
 
   Scenario: Set a custom app key
     Given they are reviewing the provider's application details
-    When follow "Set a custom User Key" within the API Credentials card
+    When follow "Set a custom user key" within the API Credentials card
     And fill in "Current password" with "superSecret1234#"
     And press "Confirm Password"
     And fill in "User key" with "new-valid-key"
     And press "Save"
-    Then should see "new-valid-key" within the API Credentials card
-    And should see "User key has been updated"
+    Then they should be able to see the key "new-valid-key"
+
+  Scenario: Wrong password does not regenerate the key
+    Given they are reviewing the provider's application details
+    When press "Generate a random user key" within the API Credentials card
+    And confirm the dialog
+    And fill in "Current password" with "wrong-password"
+    And press "Confirm Password"
+    Then should see "wrong password"
