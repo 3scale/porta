@@ -234,6 +234,6 @@ Given "a buyer {string} signed up to {service}" do |name, service|
   @buyer.approve! unless @buyer.approved?
 
   plans = service.service_plans
-  plan = plans.default_or_first || plans.first
+  plan = plans.default || plans.published.first || plans.first
   @buyer.buy! plan
 end

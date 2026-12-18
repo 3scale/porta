@@ -12,5 +12,5 @@ Given "{provider} has default service and account plan" do |provider|
   provider.update_attribute( :default_account_plan, provider.account_plans.first)
 
   plans = service.service_plans
-  plans.default!(plans.default_or_first || plans.first)
+  plans.default!(plans.default || plans.published.first || plans.first)
 end

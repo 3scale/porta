@@ -17,10 +17,6 @@ module DefaultPlanProxy
     plan
   end
 
-  def default_or_first
-    default or published.first
-  end
-
   private
 
   # for AccountPlan returns `default_account_plan`

@@ -30,7 +30,7 @@ class CreateMissingServiceAndAccountContracts < ActiveRecord::Migration
         service = Service.find_by_id(missing_contract['service_id']) || account.services.first # FIXME: weird connect migration issue
 
         next unless service
-        plan = service.service_plans.default_or_first || service.service_plans.first
+        plan = service.service_plans.default || service.service_plans.published.first || service.service_plans.first
 
         next unless plan
         contract = account.buy(plan)

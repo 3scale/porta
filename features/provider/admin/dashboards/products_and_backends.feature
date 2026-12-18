@@ -14,17 +14,13 @@ Feature: Products and Backends widgets
       Then the most recently updated products and backends can be found in the dashboard
 
     Scenario: Provider can't create new products, only backends
-      Given the provider has the following setting:
-        | can create service | false |
-      And the provider has "multiple_services" switch denied
+      Given the provider has "multiple_services" switch denied
       When they go to the provider dashboard
       Then there should not be a link to "Create Product" within the products widget
       And there should be a link to "Create Backend" within the backends widget
 
     Scenario: Add new products and backends quickly
-      Given the provider has the following setting:
-        | can create service | true |
-      And the provider has "multiple_services" switch allowed
+      Given the provider has "multiple_services" switch allowed
       When they go to the provider dashboard
       Then there should be a link to "Create Product" within the products widget
       And there should be a link to "Create Backend" within the backends widget

@@ -25,17 +25,6 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
     end
 
-    test 'settings with finance globally denied' do
-      provider = master_account
-      provider.settings.stubs(globally_denied_switches: [:finance])
-      provider.settings.finance.allow
-
-      logout! && login!(provider)
-      get settings_admin_service_path(provider.default_service)
-
-      assert_select "input[name='service[buyer_plan_change_permission]'][value=credit_card]", 0
-      assert_select "input[name='service[buyer_plan_change_permission]'][value=request_credit_card]", 0
-    end
 
     test 'settings renders the right template and contains the right sections' do
       Account.any_instance.stubs(:provider_can_use?).returns(true)
@@ -401,7 +390,7 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
     test 'usage rules page renders plan change radio buttons with correct param name' do
       get usage_rules_admin_service_path(service)
       assert_response :success
-      assert_select "input[type=radio][name='service[buyer_plan_change_permission]']", count: 2
+      assert_equal %w[request direct], plan_change_permission_values
     end
 
     test 'usage rules page shows all plan change options when finance is allowed' do
@@ -409,7 +398,19 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
 
       get usage_rules_admin_service_path(service)
       assert_response :success
-      assert_select "input[type=radio][name='service[buyer_plan_change_permission]']", count: 5
+      assert_equal %w[request direct credit_card request_credit_card none], plan_change_permission_values
+    end
+
+    test 'usage rules page hides credit card options when master is on-premises' do
+      master = master_account
+      master.settings.finance.allow
+
+      ThreeScale.config.stubs(onpremises: true)
+
+      logout! && login!(master)
+      get usage_rules_admin_service_path(master.default_service)
+      assert_response :success
+      assert_equal %w[request direct], plan_change_permission_values
     end
 
     test 'update buyer_plan_change_permission persists the value' do
@@ -430,6 +431,11 @@ class Api::ServicesControllerTest < ActionDispatch::IntegrationTest
       assert_select "input[name='service[buyer_plan_change_permission]'][value='direct'][checked='checked']", count: 1
     end
 
+    private
+
+    def plan_change_permission_values
+      css_select("input[type=radio][name='service[buyer_plan_change_permission]']").pluck('value')
+    end
   end
 
   class MemberPermissions < self
