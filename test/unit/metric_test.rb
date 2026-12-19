@@ -414,4 +414,30 @@ class MetricTest < ActiveSupport::TestCase
     # This would fail with ORA-01795 if the query uses IN with >1000 values
     assert_operator Metric.by_provider(provider).count, :>=, 1001
   end
+
+  # Deleting older proxy configs (the newest one is kept) must not change which metrics are in use.
+  test 'metric in use by the latest config stays undeletable after older configs are deleted' do
+    used_metric = FactoryBot.create(:metric)
+    service = used_metric.owner
+    unused_metric = FactoryBot.create(:metric, owner: service)
+    proxy = FactoryBot.create(:proxy, service: service)
+    create_config_using_metric(proxy, unused_metric)
+    create_config_using_metric(proxy, used_metric)
+
+    assert_not used_metric.destroy
+    assert_not proxy.metric_in_latest_configs?(unused_metric.id)
+
+    proxy.proxy_configs.where(version: 1).delete_all
+
+    assert_not used_metric.destroy
+    assert_not proxy.metric_in_latest_configs?(unused_metric.id)
+    assert unused_metric.destroy
+  end
+
+  private
+
+  def create_config_using_metric(proxy, metric)
+    content = { proxy: { hosts: ['example.com'], proxy_rules: [{ metric_id: metric.id }] } }.to_json
+    FactoryBot.create(:proxy_config, proxy: proxy, content: content)
+  end
 end

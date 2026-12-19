@@ -121,6 +121,40 @@ class Admin::Api::Services::Proxy::ConfigsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'promoting an older version either is refused or makes the promoted config the served one' do
+    proxy = @service.proxy
+    FactoryBot.create_list(:proxy_config, 2, proxy: proxy, environment: 'sandbox')
+    post promote_admin_api_service_proxy_config_path(valid_params.merge(version: 3, to: 'production'))
+    assert_response :success
+    production_configs = proxy.proxy_configs.production
+
+    post promote_admin_api_service_proxy_config_path(valid_params.merge(version: 1, to: 'production'))
+
+    if response.successful?
+      promoted = production_configs.order(:id).last
+      get latest_admin_api_service_proxy_configs_path(valid_params.merge(environment: 'production'))
+      assert_response :success
+      assert_equal promoted.id, parsed_response.dig('proxy_config', 'id')
+    else
+      assert_equal [3], production_configs.pluck(:version)
+    end
+  end
+
+  test 'promoting a config back to an environment where its version was deleted keeps the environment consistent' do
+    proxy = @service.proxy
+    sandbox_v2, _sandbox_v3 = FactoryBot.create_list(:proxy_config, 2, proxy: proxy, environment: 'sandbox')
+    sandbox_v2.clone_to(environment: 'production')
+    sandbox_v2.delete
+
+    post promote_admin_api_service_proxy_config_path(valid_params.merge(environment: 'production', version: 2, to: 'sandbox'))
+
+    newest = proxy.proxy_configs.sandbox.newest_first.first
+    presenter = Api::IntegrationsShowPresenter.new(proxy.reload)
+    assert_equal newest, presenter.last_sandbox_config
+    assert_operator presenter.next_sandbox_config_version, :>, newest.version
+    assert_not_includes proxy.proxy_configs.sandbox.where.not(id: newest.id).pluck(:version), presenter.next_sandbox_config_version
+  end
+
   private
 
   def proxy_config_ids
