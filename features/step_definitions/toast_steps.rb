@@ -5,9 +5,8 @@ Given /^a(?: )?(\w+)? toast alert is displayed with text "(.*)"$/ do |type, mess
 end
 
 Then /^(?:they )?should see a(?: )?(\w+)? toast alert with text "(.*)"$/ do |type, message|
-  within('.pf-c-alert-group.pf-m-toast', visible: :all) do
-    find(".pf-c-alert#{type ? %(.pf-m-#{type}) : nil} .pf-c-alert__title", text: message)
-  end
+  selector = ".pf-c-alert-group.pf-m-toast .pf-c-alert#{%(.pf-m-#{type}) if type} .pf-c-alert__title"
+  assert_selector(selector, text: message)
 end
 
 Then "they should not see any toast alerts" do
