@@ -115,12 +115,8 @@ Then /^the "([^"]*)" checkbox should not be checked$/ do |label|
   expect(field_checked).to be_falsy
 end
 
-Then "the current page is {}" do |page_name|
-  assert_current_path path_to(page_name)
-end
-
-Then /^(?:|I |they )should be on (.+)$/ do |page_name|
-  assert_current_path path_to(page_name), ignore_query: true
+Then /^(?:(?:|I |they )should be on|the current page is) (.+)$/ do |page_name|
+  assert_current_page(page_name)
 end
 
 Then /^(?:|I )should have the following query string:$/ do |expected_pairs|

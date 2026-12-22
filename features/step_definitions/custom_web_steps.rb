@@ -141,17 +141,6 @@ Then /^I should see "([^\"]*)" in bold$/ do |text|
   assert_selector(:css, 'strong', :text => text)
 end
 
-# this is being used only because of params[:type] in api/plans controller urls
-# remove if that is not more used?
-Then /^(?:|I |they )should be at url for (.+)$/ do |page_name|
-  current_path = URI.parse(current_url).request_uri
-  if current_path.respond_to? :should
-    current_path.should == path_to(page_name)
-  else
-    assert_equal path_to(page_name), current_path
-  end
-end
-
 Then "they should be able to go to {page}" do |path|
   visit path
   assert_current_path path

@@ -760,5 +760,24 @@ World(Module.new do
         "Now, go and add a mapping in #{__FILE__}"
     end
   end
+
+  # Retries resolving and asserting the current page, since `path_to` can legitimately fail
+  # (e.g. record not found yet) for a brief moment after a page navigation is triggered.
+  #
+  # Incidental query params on the actual URL are ignored unless the resolved path itself
+  # carries one (e.g. "...?service_id=x"), in which case the query is part of the page's
+  # identity and must match exactly.
+  def assert_current_page(page_name)
+    deadline = Time.now + Capybara.default_max_wait_time
+    begin
+      path = path_to(page_name)
+      assert_current_path(path, ignore_query: !path.include?('?'))
+    rescue StandardError
+      raise if Time.now > deadline
+
+      sleep Capybara.default_retry_interval
+      retry
+    end
+  end
 end)
 # rubocop:enable Style/PerlBackrefs
