@@ -141,16 +141,10 @@ Then /^I should see "([^\"]*)" in bold$/ do |text|
   assert_selector(:css, 'strong', :text => text)
 end
 
-Then "they should be able to go to {page}" do |path|
-  visit path
-  assert_current_path path
-end
-
 Then "they should be able to go to the following pages:" do |table|
   table.raw.flatten.each do |page|
-    path = path_to(page)
-    visit path
-    assert_current_path path
+    visit path_to(page)
+    assert_current_page(page)
   end
 end
 

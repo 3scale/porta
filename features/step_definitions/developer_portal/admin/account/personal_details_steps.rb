@@ -17,13 +17,13 @@ Then "they should not be able to edit their personal details" do
   click_on 'Update Personal Details'
   assert_selector(:css, '.help-block', text: 'is incorrect')
   assert_flash 'CURRENT PASSWORD IS INCORRECT'
-  assert_current_path admin_account_personal_details_path
+  assert_current_page 'the personal details page'
 end
 
 Then "they should be able to edit their personal details" do
   click_on 'Update Personal Details'
   assert_flash 'USER WAS SUCCESSFULLY UPDATED.'
-  assert_current_path admin_account_users_path
+  assert_current_page 'the users page'
   current_user.reload
   assert_selector(:css, 'tr > td:nth-child(2)', text: current_user.username)
   assert_selector(:css, 'tr > td:nth-child(3)', text: current_user.email)
@@ -54,7 +54,7 @@ end
 Then "they should be able to edit their custom personal details" do
   click_on 'Update Personal Details'
   assert_flash 'USER WAS SUCCESSFULLY UPDATED.'
-  assert_current_path admin_account_users_path
+  assert_current_page 'the users page'
   click_on 'Edit user'
   current_user.reload
   assert_equal find('#user_first_name').value, current_user.first_name

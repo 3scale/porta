@@ -80,6 +80,10 @@ When "the form is filled with:" do |table|
   fill_form_with table
 end
 
+# When the form is submitted with:
+#   | Friendly name | Aglio e oleo       |
+#   | Description   | Deliciously simple |
+#
 When "the form is submitted with:" do |table|
   submit_form_with table
 end

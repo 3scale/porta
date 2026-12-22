@@ -136,11 +136,6 @@ Then /^(?:|I |they )should be logged in as "([^"]*)"$/ do |username|
   assert_current_user(username)
 end
 
-Then /^I should be logged in the Development Portal$/ do
-  assert_current_user('foo')
-  assert_current_path('/')
-end
-
 When /^(?:I|they) log ?out$/ do
   log_out
   @current_user = nil

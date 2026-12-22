@@ -56,12 +56,6 @@ When /^I have a cas token in my session$/ do
   page.driver.get '/session/create?ticket=token'
 end
 
-When /^I fill and send the missing data for the signup page$/ do
-  assert_current_path signup_path
-  fill_in('Organization/Group Name', with: 'Planet eXpress')
-  click_button 'Sign up'
-end
-
 def password_field
   "input[type=password]"
 end

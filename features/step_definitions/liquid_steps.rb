@@ -4,7 +4,7 @@ end
 
 Given /^I visit a page showing the current user's SSO data$/ do
   assert_current_user 'foo'
-  assert_current_path '/'
+  assert_current_page 'the home page'
 
   content = '{% for authorization in current_user.sso_authorizations %}\n
                <p><strong>{{ authorization.authentication_provider_system_name }}</strong>: {{ authorization.id_token }}</p>\n

@@ -25,10 +25,6 @@ Then /^I should see the invitation to upgrade my plan$/ do
   assert find('a#change-plan', text: 'Upgrade to')
 end
 
-Then /^I should see upgrade notice for "(.+?)"$/ do |switch|
-  assert_current_path admin_upgrade_notice_path(switch)
-end
-
 Then(/^the provider should have credit card on signup switch (hidden|visible)/) do |status|
   # Right now this step is only used in scenarios using Braintree.
   stub_braintree_authorization if status == 'visible'
