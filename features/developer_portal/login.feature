@@ -29,7 +29,8 @@ Feature: Login feature
     Given the current domain is foo.3scale.localhost
     When I go to the login page
      And I fill in the "bob" login data
-    Then I should be logged in the Development Portal
+    Then I should be logged in as "foo"
+    And the current page is the home page
 
   @recaptcha
   Scenario: Captcha is disabled

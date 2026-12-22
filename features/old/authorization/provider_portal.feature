@@ -19,7 +19,8 @@ Feature: Provider portal section authorization
     When I log in as provider "foo.3scale.localhost"
     Then they should see an error when going to the groups page
     When provider "foo.3scale.localhost" has "groups" switch allowed
-    Then they should be able to go to the groups page
+    And they go to the groups page
+    Then the current page is the groups page
 
   Scenario: Members by default cannot access portal
     Given an active user "member" of account "foo.3scale.localhost"

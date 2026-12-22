@@ -15,6 +15,7 @@ detectors:
   DuplicateMethodCall:
     allow_calls:
     - "/logger./"
+    - "Time.current"
 
 directories:
   "app/controllers":

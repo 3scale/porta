@@ -17,7 +17,7 @@ Feature: Buyer Account Invitations
     Given provider "foo.3scale.localhost" has "multiple_users" switch denied
     When I navigate to the page of the partner "lol cats"
     And I follow "0 Invitations"
-    Then I should see upgrade notice for "multiple_users"
+    Then the current page is the upgrade notice page for "multiple_users"
 
   Scenario: Navigation to the invitations page of a partner
     When I navigate to the page of the partner "lol cats"

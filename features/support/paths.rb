@@ -96,31 +96,18 @@ World(Module.new do
 
     when "the outbox page"
       admin_messages_outbox_index_path
+
     when "the inbox show page"
-      account = Account.first
-      message = account.messages.build(body: 'foo', subject: 'bar')
-      message.to current_account
-      message.deliver
-      admin_messages_inbox_path(message.recipients[0])
+      admin_messages_inbox_path(current_account.received_messages.first)
 
     when "the outbox show page"
-      message = current_account.messages.build(body: 'foo', subject: 'bar')
-      message.to = current_account
-      message.save
-      admin_messages_outbox_path(message)
+      admin_messages_outbox_path(current_account.messages.first)
 
     when "the trash page"
       admin_messages_trash_index_path
 
     when "the trash show page"
-      account = Account.first
-      message = account.messages.build(body: 'foo', subject: 'bar')
-      message.to current_account
-      message.deliver
-      message = current_account.received_messages.last
-      message.hide!
-
-      admin_messages_trash_path(message)
+      admin_messages_trash_path(current_account.hidden_messages.first.message)
 
     #
     # Logged in
@@ -780,6 +767,25 @@ World(Module.new do
     else
       raise "Can't find mapping from \"#{page_name}\" to a path.\n" +
         "Now, go and add a mapping in #{__FILE__}"
+    end
+  end
+
+  # Retries resolving and asserting the current page, since `path_to` can legitimately fail
+  # (e.g. record not found yet) for a brief moment after a page navigation is triggered.
+  #
+  # Incidental query params on the actual URL are ignored unless the resolved path itself
+  # carries one (e.g. "...?service_id=x"), in which case the query is part of the page's
+  # identity and must match exactly.
+  def assert_current_page(page_name)
+    deadline = Time.current + Capybara.default_max_wait_time
+    begin
+      path = path_to(page_name)
+      assert_current_path(path, ignore_query: path.exclude?('?'))
+    rescue StandardError
+      raise if Time.current > deadline
+
+      sleep Capybara.default_retry_interval
+      retry
     end
   end
 end)
