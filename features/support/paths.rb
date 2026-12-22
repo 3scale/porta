@@ -97,8 +97,17 @@ World(Module.new do
     when "the outbox page"
       admin_messages_outbox_index_path
 
+    when "the inbox show page"
+      admin_messages_inbox_path(current_account.received_messages.first)
+
+    when "the outbox show page"
+      admin_messages_outbox_path(current_account.messages.first)
+
     when "the trash page"
       admin_messages_trash_index_path
+
+    when "the trash show page"
+      admin_messages_trash_path(current_account.hidden_messages.first.message)
 
     #
     # Logged in

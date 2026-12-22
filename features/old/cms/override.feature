@@ -21,6 +21,10 @@ Feature: Render liquid templates from database
       | Product | Name  |
       | My API  | Pro   |
     And a buyer "bob" signed up to application plan "Pro"
+    And a message sent from the provider to buyer "bob" with subject "Inbox message" and body "Hello"
+    And a message sent from buyer "bob" to the provider with subject "Outbox message" and body "Hello"
+    And a message sent from the provider to buyer "bob" with subject "Trash message" and body "Hello"
+    And buyer "bob" has hidden the message with subject "Trash message"
     And provider "foo.3scale.localhost" has "multiple_services" visible
     And provider "foo.3scale.localhost" has "service_plans" visible
 

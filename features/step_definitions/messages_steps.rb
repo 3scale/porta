@@ -16,6 +16,9 @@ Given "{provider_or_buyer} reads all messages" do |account|
   account.received_messages.unread.each(&:view)
 end
 
+Given "{provider_or_buyer} has hidden the message with subject {string}" do |account, subject|
+  account.all_received_messages.find_by!(message: Message.find_by!(subject: subject)).hide!
+end
 
 Given "{provider_or_buyer} has no messages" do |account|
   account.messages.each(&:destroy)
