@@ -96,31 +96,9 @@ World(Module.new do
 
     when "the outbox page"
       admin_messages_outbox_index_path
-    when "the inbox show page"
-      account = Account.first
-      message = account.messages.build(body: 'foo', subject: 'bar')
-      message.to current_account
-      message.deliver
-      admin_messages_inbox_path(message.recipients[0])
-
-    when "the outbox show page"
-      message = current_account.messages.build(body: 'foo', subject: 'bar')
-      message.to = current_account
-      message.save
-      admin_messages_outbox_path(message)
 
     when "the trash page"
       admin_messages_trash_index_path
-
-    when "the trash show page"
-      account = Account.first
-      message = account.messages.build(body: 'foo', subject: 'bar')
-      message.to current_account
-      message.deliver
-      message = current_account.received_messages.last
-      message.hide!
-
-      admin_messages_trash_path(message)
 
     #
     # Logged in
