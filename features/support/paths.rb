@@ -768,12 +768,12 @@ World(Module.new do
   # carries one (e.g. "...?service_id=x"), in which case the query is part of the page's
   # identity and must match exactly.
   def assert_current_page(page_name)
-    deadline = Time.now + Capybara.default_max_wait_time
+    deadline = Time.current + Capybara.default_max_wait_time
     begin
       path = path_to(page_name)
-      assert_current_path(path, ignore_query: !path.include?('?'))
+      assert_current_path(path, ignore_query: path.exclude?('?'))
     rescue StandardError
-      raise if Time.now > deadline
+      raise if Time.current > deadline
 
       sleep Capybara.default_retry_interval
       retry
