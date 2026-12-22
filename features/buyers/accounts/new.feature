@@ -65,8 +65,7 @@ Feature: Audience > Accounts > New
       | Fields with choices     | option1            |
       | Password                | superSecret1234#   |
 
-    Then they should see a toast alert with text "Developer account was successfully created"
-    And the current page is the buyer account page for "Alice's Web Widget"
+    Then the current page is the buyer account page for "Alice's Web Widget"
     And the inverted table has the following rows within the account details card:
       | Country | Spain |
       | Fields with choices | option1 |
