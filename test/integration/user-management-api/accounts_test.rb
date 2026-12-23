@@ -39,6 +39,25 @@ class Admin::Api::AccountsTest < ActionDispatch::IntegrationTest
         assert_response :success
       end
 
+      test '#show prepares the buyer once and renders both account URLs' do
+        prepare = AccountRepresenter.method(:prepare)
+        prepared_records = []
+        track_prepare = ->(record) do
+          prepared_records << record
+          prepare.call(record)
+        end
+
+        AccountRepresenter.stub(:prepare, track_prepare) do
+          get admin_api_account_path(@buyer, format: :json), params: params
+        end
+
+        assert_response :success
+        assert_equal [@buyer], prepared_records
+        links = response.parsed_body.fetch('account').fetch('links')
+        assert_equal({ 'self' => admin_api_account_url(@buyer), 'users' => admin_api_account_users_url(@buyer) },
+                     links.to_h { |link| [link.fetch('rel'), link.fetch('href')] })
+      end
+
       test '#destroy' do
         delete admin_api_account_path(format: :xml, id: @buyer.id), params: params
         assert_response :success

@@ -29,7 +29,7 @@ module AccountRepresenter
   end
 
   with_options(unless: ->(*) { destroyed? }) do
-    property :credit_card_stored
+    property :credit_card_stored, exec_context: :decorator
     #
     # TODO: this stuff is in #to_xml, should it be moved here and if so, should we remove links?
     #
@@ -44,8 +44,8 @@ module AccountRepresenter
     #  bought_cinstances.to_xml(:builder => xml, :root => 'applications')
     # end
 
-    property :monthly_billing_enabled
-    property :monthly_charging_enabled
+    property :monthly_billing_enabled, exec_context: :decorator
+    property :monthly_charging_enabled, exec_context: :decorator
 
     with_options(if: ->(*) { credit_card_stored? }) do
       property :credit_card_partial_number
@@ -57,11 +57,11 @@ module AccountRepresenter
   property :annotations_hash, as: :annotations
 
   link :self do
-    admin_api_account_url(self) unless provider?
+    admin_api_account_url(represented) unless represented.provider?
   end
 
   link :users do
-    admin_api_account_users_url(self)
+    admin_api_account_users_url(represented)
   end
 
   def credit_card_stored
